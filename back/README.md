@@ -36,7 +36,7 @@ java -jar target/deporshop-api-1.0.0.jar
 mvn test
 ```
 
-48 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`) y de `JwtTokenProvider` con Mockito, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
+49 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`) y de `JwtTokenProvider` con Mockito, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
 
 > Nota de entorno: si corrés en un JDK muy nuevo (25+), Mockito puede fallar al instrumentar clases concretas con el mock maker "inline" por defecto. El repo ya incluye `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` forzando el mock maker "subclass", que evita el problema.
 

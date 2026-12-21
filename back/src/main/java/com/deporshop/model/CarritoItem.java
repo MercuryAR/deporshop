@@ -13,6 +13,7 @@ public class CarritoItem {
     public double precio;
     public int cantidad;
     public double subtotal;
+    public String imagenUrl;
 
     public CarritoItem(Producto producto, int cantidad) {
         this.productoId = producto.id;
@@ -20,6 +21,7 @@ public class CarritoItem {
         this.precio = producto.getPrecioConDescuento();
         this.cantidad = cantidad;
         this.subtotal = this.precio * cantidad;
+        this.imagenUrl = producto.imagenUrl;
     }
 
     public void actualizar(int cantidad) {

@@ -89,5 +89,5 @@ La interfaz implementa el design system de Figma [DeporShop · Design System & U
 
 ## Notas
 
-- Las imágenes de producto viven en `public/img/`.
+- Las imágenes de producto viven en `public/img/` y `DataLoader.java` (back) las referencia como `/img/...`. Las de mochila ([sunlingyan](https://unsplash.com/photos/_H0fjILH5Vw)), remera ([anomaly](https://unsplash.com/photos/WWesmHEgXDs)) y short ([engin akyurt](https://unsplash.com/photos/-AnFeY7EuTU)) son de Unsplash, de uso gratuito.
 - No hay tests todavía (ver [README raíz](../README.md#próximos-pasos)).
