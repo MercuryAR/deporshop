@@ -144,7 +144,7 @@ Los dos servicios corren en **Render**, definidos como Blueprint en [`render.yam
 
 - Catálogo de productos con filtro por categoría, búsqueda y orden (precio, nombre, rating)
 - Carrito de compras persistido en el backend
-- Registro / login con JWT, rutas protegidas (`/checkout`, `/perfil`)
+- Registro / login con JWT, rutas protegidas (`/checkout`, `/perfil`); el token queda atado a la cuenta y el login tiene límite de intentos (`429` tras 5 fallos en 15 min por email)
 - Checkout con creación real de pedidos — el precio se recalcula en el servidor a partir del producto real, nunca se confía en lo que manda el cliente
 - Historial de pedidos en el perfil de usuario
 - Formulario de contacto con validación
@@ -153,7 +153,7 @@ Los dos servicios corren en **Render**, definidos como Blueprint en [`render.yam
 
 ## Datos de ejemplo
 
-Al iniciar, el backend carga automáticamente 3 categorías y 6 productos de ejemplo (`config/DataLoader.java`), con precios en pesos argentinos. Al usar H2 en memoria, **estos datos —y cualquier usuario o pedido creado— se pierden cada vez que el servidor se reinicia o redeploya**. Si al hacer checkout en la demo en vivo da error de "usuario no encontrado", es porque el backend se redeployó después de que iniciaste sesión: cerrá sesión, registrate de nuevo y va a funcionar.
+Al iniciar, el backend carga automáticamente 3 categorías y 6 productos de ejemplo (`config/DataLoader.java`), con precios en pesos argentinos. Al usar H2 en memoria, **estos datos —y cualquier usuario o pedido creado— se pierden cada vez que el servidor se reinicia o redeploya**. Si al hacer checkout en la demo en vivo da error, puede ser que el backend se haya redeployado después de que iniciaste sesión: tu sesión ya no vale (la API responde `401`). Cerrá sesión, registrate de nuevo y va a funcionar.
 
 ## Próximos pasos
 

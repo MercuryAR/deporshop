@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 
@@ -24,7 +25,11 @@ export default function LoginForm() {
         await register(nombre, email, password);
       }
       navigate('/perfil');
-    } catch {
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 429) {
+        setSubmitError('Demasiados intentos. Esperá unos minutos y volvé a intentar.');
+        return;
+      }
       setSubmitError(
         mode === 'login'
           ? 'Email o contraseña incorrectos.'
@@ -102,7 +107,7 @@ export default function LoginForm() {
           </p>
         </div>
 
-        {submitError && <p className="text-body-sm text-error bg-error-suave rounded-sm px-4 py-3">{submitError}</p>}
+        {submitError && <p role="alert" className="text-body-sm text-error bg-error-suave rounded-sm px-4 py-3">{submitError}</p>}
 
         <button type="submit" className="btn-primary btn-lg w-full mt-1" disabled={loading}>
           {loading ? 'Enviando…' : mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}

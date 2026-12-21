@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "usuarios")
@@ -29,6 +30,15 @@ public class Usuario {
     @Column(name = "fecha_registro", nullable = false)
     public LocalDateTime fechaRegistro;
 
+    /**
+     * Identificador aleatorio de esta cuenta, incluido en cada JWT que emite.
+     * A diferencia del id numérico, no se repite si la base se vacía y alguien
+     * vuelve a registrar el mismo email, así que un token viejo no sirve para la cuenta nueva.
+     */
+    @Column(name = "uid", nullable = false, unique = true, updatable = false, length = 36)
+    @JsonIgnore
+    public String uid;
+
     public Usuario() {
     }
 
@@ -41,5 +51,8 @@ public class Usuario {
     @PrePersist
     protected void onCreate() {
         this.fechaRegistro = LocalDateTime.now();
+        if (this.uid == null) {
+            this.uid = UUID.randomUUID().toString();
+        }
     }
 }
