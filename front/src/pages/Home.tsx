@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Carousel from '../components/Carousel';
 import ProductCard from '../components/ProductCard';
 import { ProductGridSkeleton } from '../components/ProductCardSkeleton';
+import ErrorCarga from '../components/ErrorCarga';
 import BenefitCard from '../components/BenefitCard';
 import CategoryCard, { type CategoryColor } from '../components/CategoryCard';
 import PromoBanner from '../components/PromoBanner';
@@ -49,11 +50,11 @@ const BENEFITS: { icon: IconName; titulo: string; descripcion: string }[] = [
 const CATEGORY_COLORS: CategoryColor[] = ['menta', 'esmeralda', 'lima'];
 
 export default function Home() {
-  const { productos, categorias, loading, error, fetchProductos } = useProductStore();
+  const { productos, categorias, productosCargados, error, fetchCatalogo } = useProductStore();
 
   useEffect(() => {
-    fetchProductos();
-  }, [fetchProductos]);
+    fetchCatalogo();
+  }, [fetchCatalogo]);
 
   const destacados = productos.slice(0, 8);
   const maxDescuento = Math.round(Math.max(0, ...productos.map((p) => p.descuento)));
@@ -103,7 +104,7 @@ export default function Home() {
                 key={c.id}
                 to={`/productos?categoriaId=${c.id}`}
                 categoria={c.nombre}
-                cantidad={productos.filter((p) => p.categoria?.id === c.id).length}
+                cantidad={productosCargados ? productos.filter((p) => p.categoria?.id === c.id).length : undefined}
                 color={CATEGORY_COLORS[i % CATEGORY_COLORS.length]}
               />
             ))}
@@ -122,9 +123,9 @@ export default function Home() {
           </Link>
         </div>
 
-        {error && destacados.length === 0 ? (
-          <p className="text-center text-musgo py-10">No pudimos cargar los productos. Intentá de nuevo más tarde.</p>
-        ) : loading && destacados.length === 0 ? (
+        {error ? (
+          <ErrorCarga mensaje={error} onReintentar={fetchCatalogo} />
+        ) : !productosCargados ? (
           <ProductGridSkeleton />
         ) : destacados.length > 0 ? (
           <div className="grid gap-4 sm:gap-6 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

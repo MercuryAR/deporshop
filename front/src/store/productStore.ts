@@ -17,11 +17,18 @@ interface ProductState {
   productos: Producto[];
   categorias: Categoria[];
   filtros: Filtros;
-  loading: boolean;
+  /** Hubo al menos una carga exitosa; mientras sea false se muestra el esqueleto o el error. */
+  productosCargados: boolean;
+  cargandoProductos: boolean;
+  cargandoCategorias: boolean;
+  /** Lo informa el detalle de producto, para que el header muestre el aviso de demora. */
+  cargandoDetalle: boolean;
   error: string | null;
 
+  setCargandoDetalle: (cargando: boolean) => void;
   fetchProductos: () => Promise<void>;
   fetchCategorias: () => Promise<void>;
+  fetchCatalogo: () => Promise<void>;
   setFiltro: <K extends keyof Filtros>(key: K, value: Filtros[K]) => void;
   resetFiltros: () => void;
   getProductosFiltrados: () => Producto[];
@@ -55,35 +62,62 @@ function ordenarProductos(productos: Producto[], criterio: OrdenCriterio): Produ
   }
 }
 
+// Varias pantallas piden el catálogo al montar: mientras hay un pedido en curso se comparte,
+// así no se acumulan con la API dormida ni una respuesta vieja pisa a una nueva.
+let pedidoProductos: Promise<void> | null = null;
+let pedidoCategorias: Promise<void> | null = null;
+
 export const useProductStore = create<ProductState>()((set, get) => ({
   productos: [],
   categorias: [],
   filtros: filtrosIniciales,
-  loading: false,
+  productosCargados: false,
+  cargandoProductos: false,
+  cargandoCategorias: false,
+  cargandoDetalle: false,
   error: null,
 
-  fetchProductos: async () => {
-    set({ loading: true, error: null });
-    try {
-      const productos = await api.getProductos();
-      set({ productos, loading: false });
-    } catch (err) {
-      console.error('Error al cargar productos:', err);
-      set({
-        loading: false,
-        error: 'No se pudieron cargar los productos. Asegúrate de que el servidor está ejecutándose en http://localhost:8080',
-      });
-    }
+  fetchProductos: () => {
+    pedidoProductos ??= (async () => {
+      set({ error: null, cargandoProductos: true });
+      try {
+        const productos = await api.getProductos();
+        set({ productos, productosCargados: true });
+      } catch (err) {
+        console.error('Error al cargar productos:', err);
+        // Si ya hay productos en pantalla se mantienen, aunque falle la actualización.
+        if (!get().productosCargados) {
+          set({ error: 'No pudimos cargar los productos. Intentá de nuevo en unos minutos.' });
+        }
+      } finally {
+        pedidoProductos = null;
+        set({ cargandoProductos: false });
+      }
+    })();
+    return pedidoProductos;
   },
 
-  fetchCategorias: async () => {
-    try {
-      const categorias = await api.getCategorias();
-      set({ categorias });
-    } catch (err) {
-      console.error('Error al cargar categorías:', err);
-    }
+  fetchCategorias: () => {
+    pedidoCategorias ??= (async () => {
+      set({ cargandoCategorias: true });
+      try {
+        const categorias = await api.getCategorias();
+        set({ categorias });
+      } catch (err) {
+        console.error('Error al cargar categorías:', err);
+      } finally {
+        pedidoCategorias = null;
+        set({ cargandoCategorias: false });
+      }
+    })();
+    return pedidoCategorias;
   },
+
+  fetchCatalogo: async () => {
+    await Promise.all([get().fetchProductos(), get().fetchCategorias()]);
+  },
+
+  setCargandoDetalle: (cargando) => set({ cargandoDetalle: cargando }),
 
   setFiltro: (key, value) => {
     set((state) => ({ filtros: { ...state.filtros, [key]: value } }));

@@ -30,6 +30,9 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// La API puede tardar ~91 s en responder si estaba dormida. Solo para las lecturas del catálogo.
+const TIMEOUT_CATALOGO_MS = 120_000;
+
 // ============================================
 // PRODUCTOS
 // ============================================
@@ -40,12 +43,12 @@ export interface ProductoFiltros {
 }
 
 export async function getProductos(params?: ProductoFiltros): Promise<Producto[]> {
-  const { data } = await api.get<Producto[]>('/productos', { params });
+  const { data } = await api.get<Producto[]>('/productos', { params, timeout: TIMEOUT_CATALOGO_MS });
   return data;
 }
 
 export async function getProducto(id: number | string): Promise<Producto> {
-  const { data } = await api.get<Producto>(`/productos/${id}`);
+  const { data } = await api.get<Producto>(`/productos/${id}`, { timeout: TIMEOUT_CATALOGO_MS });
   return data;
 }
 
@@ -54,7 +57,7 @@ export async function getProducto(id: number | string): Promise<Producto> {
 // ============================================
 
 export async function getCategorias(): Promise<Categoria[]> {
-  const { data } = await api.get<Categoria[]>('/categorias');
+  const { data } = await api.get<Categoria[]>('/categorias', { timeout: TIMEOUT_CATALOGO_MS });
   return data;
 }
 

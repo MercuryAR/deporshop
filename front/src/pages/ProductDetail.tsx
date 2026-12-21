@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Producto } from '../types/Producto';
 import { getProducto, formatearPrecio } from '../services/api';
+import { useProductStore } from '../store/productStore';
 import { useCartStore, ENVIO_GRATIS_DESDE } from '../store/cartStore';
+import ErrorCarga from '../components/ErrorCarga';
 import ProductImage from '../components/ProductImage';
 import Rating from '../components/Rating';
 import Badge from '../components/Badge';
@@ -13,23 +16,48 @@ export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const addItem = useCartStore((s) => s.addItem);
+  const fetchCategorias = useProductStore((s) => s.fetchCategorias);
+  const setCargandoDetalle = useProductStore((s) => s.setCargandoDetalle);
 
   const [producto, setProducto] = useState<Producto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
   const [cantidad, setCantidad] = useState(1);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
     if (!id) return;
+    let vigente = true;
     setLoading(true);
+    setCargandoDetalle(true);
     setError(null);
     getProducto(id)
-      .then(setProducto)
-      .catch(() => setError('No se pudo cargar el producto.'))
-      .finally(() => setLoading(false));
-  }, [id]);
+      .then((data) => vigente && setProducto(data))
+      .catch((err) => {
+        if (!vigente) return;
+        setProducto(null);
+        // Sin mensaje se muestra "Producto no encontrado", donde reintentar no ayuda.
+        if (!isAxiosError(err) || err.response?.status !== 404) {
+          setError('No pudimos cargar el producto. Intentá de nuevo en unos minutos.');
+        }
+      })
+      .finally(() => {
+        if (!vigente) return;
+        setLoading(false);
+        setCargandoDetalle(false);
+      });
+    return () => {
+      vigente = false;
+      setCargandoDetalle(false);
+    };
+  }, [id, intento, setCargandoDetalle]);
+
+  function reintentar() {
+    setIntento((n) => n + 1);
+    fetchCategorias();
+  }
 
   if (loading) {
     return (
@@ -46,10 +74,22 @@ export default function ProductDetail() {
     );
   }
 
-  if (error || !producto) {
+  if (error) {
+    return (
+      <div className="container-app">
+        <ErrorCarga mensaje={error} onReintentar={reintentar}>
+          <Link to="/productos" className="btn-secondary">
+            Volver a productos
+          </Link>
+        </ErrorCarga>
+      </div>
+    );
+  }
+
+  if (!producto) {
     return (
       <div className="container-app text-center py-24">
-        <p className="text-error font-semibold mb-6">{error || 'Producto no encontrado.'}</p>
+        <p className="text-error font-semibold mb-6">Producto no encontrado.</p>
         <Link to="/productos" className="btn-primary">
           Volver a productos
         </Link>

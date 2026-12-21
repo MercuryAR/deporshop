@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useProductStore } from '../store/productStore';
 import ProductCard from './ProductCard';
 import { ProductGridSkeleton } from './ProductCardSkeleton';
+import ErrorCarga from './ErrorCarga';
 import Icon from './Icons';
 
 interface ProductListProps {
@@ -12,19 +13,17 @@ export default function ProductList({ showFilters = true }: ProductListProps) {
   const {
     categorias,
     filtros,
-    loading,
+    productosCargados,
     error,
-    fetchProductos,
-    fetchCategorias,
+    fetchCatalogo,
     setFiltro,
     resetFiltros,
     getProductosFiltrados,
   } = useProductStore();
 
   useEffect(() => {
-    fetchProductos();
-    fetchCategorias();
-  }, [fetchProductos, fetchCategorias]);
+    fetchCatalogo();
+  }, [fetchCatalogo]);
 
   const productos = getProductosFiltrados();
 
@@ -120,8 +119,14 @@ export default function ProductList({ showFilters = true }: ProductListProps) {
 
           <div className="flex items-center justify-between gap-4 pt-4 border-t border-borde">
             <p className="text-body-sm text-musgo">
-              {productos.length} producto{productos.length !== 1 ? 's' : ''} encontrado
-              {productos.length !== 1 ? 's' : ''}
+              {productosCargados ? (
+                <>
+                  {productos.length} producto{productos.length !== 1 ? 's' : ''} encontrado
+                  {productos.length !== 1 ? 's' : ''}
+                </>
+              ) : (
+                !error && 'Cargando productos…'
+              )}
             </p>
             <button type="button" className="btn-text btn-sm" onClick={resetFiltros}>
               Limpiar filtros
@@ -130,15 +135,11 @@ export default function ProductList({ showFilters = true }: ProductListProps) {
         </div>
       )}
 
-      {loading && <ProductGridSkeleton />}
+      {!productosCargados && !error && <ProductGridSkeleton />}
 
-      {error && (
-        <div className="text-center py-16">
-          <p className="text-error font-semibold">{error}</p>
-        </div>
-      )}
+      {error && <ErrorCarga mensaje={error} onReintentar={fetchCatalogo} />}
 
-      {!loading && !error && productos.length === 0 && (
+      {productosCargados && productos.length === 0 && (
         <div className="text-center py-16">
           <p className="text-body-lg text-musgo mb-6">No hay productos que coincidan con tus filtros</p>
           <button type="button" className="btn-primary" onClick={resetFiltros}>
@@ -147,7 +148,7 @@ export default function ProductList({ showFilters = true }: ProductListProps) {
         </div>
       )}
 
-      {!loading && !error && productos.length > 0 && (
+      {productosCargados && productos.length > 0 && (
         <div className="grid gap-4 sm:gap-6 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {productos.map((producto) => (
             <ProductCard key={producto.id} producto={producto} />
