@@ -6,7 +6,7 @@ La interfaz tiene un **rediseño UX/UI propio**: primero diseñé un design syst
 
 **Demo en vivo:** [deporshop-frontend.onrender.com](https://deporshop-frontend.onrender.com) · API: [deporshop-api.onrender.com](https://deporshop-api.onrender.com) · [Swagger](https://deporshop-api.onrender.com/swagger-ui/index.html)
 
-> El backend está en el free tier de Render: si nadie lo usó en un rato, el primer request puede tardar ~50 segundos en despertar. Además, la base es H2 en memoria — cada vez que el servicio se redeploya, se borran todos los usuarios y pedidos (ver [Datos de ejemplo](#datos-de-ejemplo)).
+> El backend está en el free tier de Render: si nadie lo usó en un rato, el primer request puede tardar hasta un minuto y medio en despertar (medido: 91 s). Además, la base es H2 en memoria — cada vez que el servicio se redeploya, se borran todos los usuarios y pedidos (ver [Datos de ejemplo](#datos-de-ejemplo)).
 
 ## Stack
 

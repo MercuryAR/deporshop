@@ -4,6 +4,7 @@ import { useCartStore, ENVIO_GRATIS_DESDE } from '../store/cartStore';
 import { useAuthStore } from '../store/authStore';
 import { useProductStore } from '../store/productStore';
 import { formatearPrecio } from '../services/api';
+import AvisoArranque from './AvisoArranque';
 import Logo from './Logo';
 import SearchBar from './SearchBar';
 import Icon from './Icons';
@@ -12,6 +13,13 @@ export default function Header() {
   const cantidad = useCartStore((s) => s.cantidad);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const categorias = useProductStore((s) => s.categorias);
+  // Carga sin datos para mostrar: el aviso va en el header fijo para que se vea en cualquier pantalla y posición.
+  const esperandoCatalogo = useProductStore(
+    (s) =>
+      s.cargandoDetalle ||
+      (s.cargandoProductos && !s.productosCargados) ||
+      (s.cargandoCategorias && s.categorias.length === 0),
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -93,6 +101,8 @@ export default function Header() {
           <SearchBar onSearch={close} />
         </div>
       </div>
+
+      {esperandoCatalogo && <AvisoArranque />}
 
       {menuOpen && (
         <nav

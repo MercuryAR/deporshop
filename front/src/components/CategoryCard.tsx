@@ -20,7 +20,8 @@ function ilustracionCategoria(nombre: string): IconName {
 interface CategoryCardProps {
   to: string;
   categoria: string;
-  cantidad: number;
+  /** Sin valor mientras los productos no cargaron. */
+  cantidad?: number;
   color: CategoryColor;
 }
 
@@ -32,7 +33,7 @@ export default function CategoryCard({ to, categoria, cantidad, color }: Categor
       className={`group relative flex flex-col justify-between h-[180px] sm:h-[240px] p-6 rounded-lg overflow-hidden transition-colors ${c.card} ${c.text}`}
     >
       <p className="text-label-sm font-semibold">
-        {cantidad} producto{cantidad === 1 ? '' : 's'}
+        {cantidad !== undefined && `${cantidad} producto${cantidad === 1 ? '' : 's'}`}
       </p>
       <Icon
         name={ilustracionCategoria(categoria)}
