@@ -36,7 +36,7 @@ java -jar target/deporshop-api-1.0.0.jar
 mvn test
 ```
 
-64 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`) y de `JwtTokenProvider` con Mockito, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
+91 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`), de `JwtTokenProvider`, `LimiteIntentosAuth` e `IpCliente`, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest`, `LimiteLoginIntegrationTest`, `TokenCuentaIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
 
 > Nota de entorno: si corrés en un JDK muy nuevo (25+), Mockito puede fallar al instrumentar clases concretas con el mock maker "inline" por defecto. El repo ya incluye `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` forzando el mock maker "subclass", que evita el problema.
 
@@ -76,13 +76,21 @@ Validaciones: `nombre` no vacío, `email` con formato válido, `password` mínim
 
 → `200 OK` con la misma forma que `register`. Credenciales inválidas → `401`.
 
+Tras 5 intentos fallidos en 15 minutos para un mismo email (sin distinguir mayúsculas), ese email queda bloqueado 15 minutos: cualquier login responde `429 Too Many Requests` con `Retry-After: <segundos>` y `{ "status": 429, "error": "Demasiados intentos. Esperá unos minutos y volvé a intentar." }`, aunque la contraseña sea correcta y exista o no la cuenta. Un login correcto antes del bloqueo limpia el contador. Los contadores están en memoria y se pierden al reiniciar; un bloqueo vigente no se pierde aunque se llene el mapa (como máximo 50.000 claves por contador: al llenarse se liberan las vencidas y, si no hay, las claves nuevas reciben `429`). Con un email inexistente la API igual compara contra un hash bcrypt ficticio, así que el tiempo de respuesta no revela si la cuenta existe.
+
+**Riesgo aceptado:** como el bloqueo es por email, cualquiera que conozca el email de otra persona puede bloquearle el login durante 15 minutos con 5 intentos fallidos (y repetirlo). Para la demo se prefiere esto a permitir adivinar contraseñas sin tope; con el límite por IP no se resuelve, porque el bloqueo del email aplica desde cualquier IP.
+
+**Riesgo aceptado:** si la memoria de contadores se llena de intentos recientes (`app.auth.limite.max-entradas`, 50.000 por defecto), los emails que no tienen contador reciben `429` hasta que se libere alguno, como máximo 15 minutos: durante ese tiempo nadie nuevo puede iniciar sesión, aunque los tokens ya emitidos y el registro siguen funcionando. Se prefiere fallar cerrado a desalojar un bloqueo vigente. Como cada intento pasa por bcrypt, llenarla exige unos 55 intentos por segundo sostenidos durante 15 minutos, algo que la instancia gratis de Render no alcanza; con varios núcleos sí sería posible, y conviene sumar un límite por IP confiable.
+
+El límite por IP (20 intentos de login, contando también los correctos, y 10 registros cada 15 minutos) está apagado por defecto porque detrás del proxy de Render la API no ve la IP real del cliente de forma confiable. Se habilita con `LOGIN_LIMIT_BY_IP=true` y, si hace falta, `CLIENT_IP_HEADER=<cabecera>` (una que el proxy siempre sobrescriba; nunca un `X-Forwarded-For` que el cliente pueda mandar). Valores en `app.auth.limite.*` de `application.properties`.
+
 ### Requests autenticados
 
 ```
 Authorization: Bearer <token>
 ```
 
-El token expira a las 24hs (`jwt.expiration-ms` en `application.properties`), firmado con HS512, subject = email del usuario.
+El token expira a las 24hs (`jwt.expiration-ms` en `application.properties`), firmado con HS512, subject = email del usuario y claim `uid` con el identificador aleatorio de la cuenta. Solo vale para la cuenta que lo emitió: si esa cuenta ya no existe (por ejemplo tras un redeploy, que vacía la base) o el `uid` no coincide, las rutas protegidas responden `401`, aunque alguien haya vuelto a registrar el mismo email. Sin token responden `403`.
 
 ## Endpoints
 
@@ -141,10 +149,11 @@ Los errores de validación (`@Valid`) además incluyen `fieldErrors` con el deta
 
 ## Base de datos
 
-H2 en memoria (`spring.jpa.hibernate.ddl-auto=create-drop`). Los datos se recrean en cada arranque con 3 categorías y 6 productos de ejemplo (`config/DataLoader.java`, precios en ARS) y **se pierden al reiniciar o redeployar** — incluyendo usuarios registrados y pedidos. Un JWT emitido antes de un restart sigue siendo válido (la firma no cambia), pero cualquier endpoint que busque al usuario por email va a devolver `404 Usuario no encontrado` hasta que se vuelva a registrar. Para producción real, cambiar a una base persistente (PostgreSQL, MySQL) en `application.properties`.
+H2 en memoria (`spring.jpa.hibernate.ddl-auto=create-drop`). Los datos se recrean en cada arranque con 3 categorías y 6 productos de ejemplo (`config/DataLoader.java`, precios en ARS) y **se pierden al reiniciar o redeployar** — incluyendo usuarios registrados y pedidos. Un JWT emitido antes de un restart deja de servir: la cuenta que lo emitió ya no existe, así que las rutas protegidas responden `401` y hay que volver a registrarse. Un registro nuevo con el mismo email es otra cuenta y el token viejo tampoco sirve para ella. Para producción real, cambiar a una base persistente (PostgreSQL, MySQL) en `application.properties`.
 
 ## Notas
 
 - CORS: orígenes permitidos configurables vía `CORS_ALLOWED_ORIGINS` (variable de entorno, coma-separada), default `http://localhost:5173,http://localhost:3000`. Ver `app.cors.allowed-origins` en `application.properties` y `SecurityConfig`.
+- `LOGIN_LIMIT_BY_IP` / `CLIENT_IP_HEADER`: límite de intentos por IP, apagado por defecto (ver Autenticación).
 - `JWT_SECRET` también es variable de entorno (con default solo para dev local — no reusar ese default si el repo es público).
 - Los campos `precio`, `stock`, etc. en `Producto`/`Categoria` tienen validación `@Positive`/`@NotBlank`.

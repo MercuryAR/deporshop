@@ -1,6 +1,6 @@
 package com.deporshop.config;
 
-import com.deporshop.security.JwtTokenProvider;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -10,6 +10,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
@@ -27,8 +29,15 @@ class SecurityConfigIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    private String tokenDeUnaCuentaNueva() throws Exception {
+        String cuerpo = "{\"nombre\":\"Cliente\",\"email\":\"cliente-" + UUID.randomUUID()
+            + "@test.com\",\"password\":\"secret123\"}";
+        String respuesta = mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(respuesta, "$.token");
+    }
 
     @ParameterizedTest
     @CsvSource({
@@ -41,7 +50,7 @@ class SecurityConfigIntegrationTest {
             .andExpect(status().isForbidden());
 
         mockMvc.perform(request(HttpMethod.valueOf(metodo), ruta)
-                .header("Authorization", "Bearer " + jwtTokenProvider.generarToken("cliente@test.com"))
+                .header("Authorization", "Bearer " + tokenDeUnaCuentaNueva())
                 .contentType(MediaType.APPLICATION_JSON).content(CUERPO))
             .andExpect(status().isForbidden());
 

@@ -1,6 +1,7 @@
 package com.deporshop.config;
 
 import com.deporshop.security.JwtAuthenticationFilter;
+import com.deporshop.security.TokenRechazadoEntryPoint;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -26,6 +27,9 @@ public class SecurityConfig {
 
     @Autowired
     private JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Autowired
+    private TokenRechazadoEntryPoint tokenRechazadoEntryPoint;
 
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
@@ -62,6 +66,8 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .anyRequest().authenticated()
             )
+            // Token presente pero rechazado (firma, vencimiento o cuenta que ya no existe): 401. Sin token: 403.
+            .exceptionHandling(ex -> ex.authenticationEntryPoint(tokenRechazadoEntryPoint))
             .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

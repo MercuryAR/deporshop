@@ -26,12 +26,19 @@ public class JwtTokenProvider {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String generarToken(String email) {
+    /** Claim con el identificador aleatorio de la cuenta (Usuario.uid) que emitió el token. */
+    public static final String CLAIM_CUENTA = "uid";
+
+    public String generarToken(String email, String uidCuenta) {
+        if (uidCuenta == null || uidCuenta.isBlank()) {
+            throw new IllegalArgumentException("El token necesita el identificador de la cuenta");
+        }
         Date ahora = new Date();
         Date expiracion = new Date(ahora.getTime() + jwtExpirationMs);
 
         return Jwts.builder()
             .subject(email)
+            .claim(CLAIM_CUENTA, uidCuenta)
             .issuedAt(ahora)
             .expiration(expiracion)
             .signWith(getSigningKey())
@@ -45,6 +52,19 @@ public class JwtTokenProvider {
             .parseSignedClaims(token)
             .getPayload();
         return claims.getSubject();
+    }
+
+    /** Claims de un token con firma y vencimiento válidos, o null si el token no sirve. */
+    public Claims leerClaims(String token) {
+        try {
+            return Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        } catch (JwtException | IllegalArgumentException e) {
+            return null;
+        }
     }
 
     public boolean validarToken(String token) {

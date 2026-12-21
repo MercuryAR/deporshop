@@ -9,6 +9,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class UsuarioService {
@@ -16,7 +17,14 @@ public class UsuarioService {
     @Autowired
     private UsuarioRepository usuarioRepository;
 
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    /**
+     * Hash de una contraseña al azar que nadie conoce. Si el email no existe se compara contra
+     * este hash, así el login tarda lo mismo que con una cuenta real y el tiempo de respuesta
+     * no revela qué emails están registrados.
+     */
+    private final String hashFicticio = new BCryptPasswordEncoder().encode(UUID.randomUUID().toString());
 
     public Usuario registrar(String nombre, String email, String rawPassword) {
         if (usuarioRepository.existsByEmail(email)) {
@@ -26,6 +34,7 @@ public class UsuarioService {
         usuario.nombre = nombre;
         usuario.email = email;
         usuario.password = passwordEncoder.encode(rawPassword);
+        usuario.uid = UUID.randomUUID().toString();
         return usuarioRepository.save(usuario);
     }
 
@@ -34,11 +43,12 @@ public class UsuarioService {
     }
 
     public Usuario autenticar(String email, String rawPassword) {
-        Usuario usuario = usuarioRepository.findByEmail(email)
-            .orElseThrow(() -> new CredencialesInvalidasException("Credenciales inválidas"));
-        if (!passwordEncoder.matches(rawPassword, usuario.password)) {
+        Optional<Usuario> usuario = usuarioRepository.findByEmail(email);
+        String hash = usuario.map(u -> u.password).orElse(hashFicticio);
+        boolean coincide = passwordEncoder.matches(rawPassword, hash);
+        if (usuario.isEmpty() || !coincide) {
             throw new CredencialesInvalidasException("Credenciales inválidas");
         }
-        return usuario;
+        return usuario.get();
     }
 }
