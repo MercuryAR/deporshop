@@ -35,7 +35,7 @@ Los endpoints de catálogo (`Producto`, `Categoria`) siguen serializando la enti
 - `SessionCreationPolicy.STATELESS` — no hay `HttpSession` de por medio, lo que permite escalar horizontalmente sin sticky sessions.
 - Se eligió JWT sobre sesiones tradicionales porque el frontend es una SPA separada (otro origen en dev: `:5173` vs `:8080`), y JWT evita la complejidad de compartir cookies de sesión entre orígenes.
 
-**Trade-off explícito**: los endpoints de catálogo (`/api/productos/**`, `/api/categorias/**`, `/api/carrito/**`) quedaron públicos en `SecurityConfig` para no romper el comportamiento existente al introducir auth. En una API de producción real, mutaciones (`POST`/`PUT`/`DELETE`) sobre productos deberían requerir rol de administrador — hoy no hay modelo de roles, solo autenticado/no-autenticado.
+**Trade-off explícito**: el catálogo (`/api/productos/**`, `/api/categorias/**`) es público solo para lectura. Las mutaciones (`POST`/`PUT`/`DELETE`) están en los controllers, pero `SecurityConfig` las rechaza con `403` para todos, también con login: no hay modelo de roles y cualquiera puede registrarse, así que pedir solo un JWT no alcanzaría. Para abrirlas hace falta un rol de administrador. El carrito (`/api/carrito/**`) sigue público porque cada visitante opera sobre su propia sesión HTTP.
 
 ### Pedidos: el cliente manda los items, el servidor manda los precios
 

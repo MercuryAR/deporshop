@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -29,6 +30,9 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
 
+    @Value("${spring.h2.console.enabled}")
+    private boolean h2ConsoleEnabled;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -41,17 +45,19 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Public read-only access to existing catalog endpoints - do not break current behavior
+                // Catálogo: solo lectura. Cualquiera puede registrarse y no hay rol de administrador,
+                // así que escribir queda cerrado para todos, también con login.
                 .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/api/productos/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categorias/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/carrito/**").permitAll()
-                .requestMatchers("/api/productos/**").permitAll()
-                .requestMatchers("/api/categorias/**").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/api/categorias/**").permitAll()
+                .requestMatchers("/api/productos/**", "/api/categorias/**").denyAll()
+                // Carrito de la sesión HTTP de cada visitante
                 .requestMatchers("/api/carrito/**").permitAll()
                 // Auth endpoints
                 .requestMatchers("/api/auth/**").permitAll()
-                // H2 console (dev only)
-                .requestMatchers("/h2-console/**").permitAll()
+                // H2 console: solo si se habilita a mano en desarrollo
+                .requestMatchers("/h2-console/**").access((authentication, context) -> new AuthorizationDecision(h2ConsoleEnabled))
                 // Swagger / OpenAPI docs
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .anyRequest().authenticated()

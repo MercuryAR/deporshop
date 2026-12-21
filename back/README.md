@@ -36,7 +36,7 @@ java -jar target/deporshop-api-1.0.0.jar
 mvn test
 ```
 
-49 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`) y de `JwtTokenProvider` con Mockito, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
+64 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`) y de `JwtTokenProvider` con Mockito, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
 
 > Nota de entorno: si corrés en un JDK muy nuevo (25+), Mockito puede fallar al instrumentar clases concretas con el mock maker "inline" por defecto. El repo ya incluye `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` forzando el mock maker "subclass", que evita el problema.
 
@@ -45,11 +45,11 @@ mvn test
 - **API**: `http://localhost:8080`
 - **Swagger UI**: `http://localhost:8080/swagger-ui/index.html`
 - **OpenAPI JSON**: `http://localhost:8080/v3/api-docs`
-- **H2 Console**: `http://localhost:8080/h2-console` (JDBC URL: `jdbc:h2:mem:deporshop`, user `sa`, sin password)
+- **H2 Console**: apagada por defecto. Para usarla en local, arrancar con `H2_CONSOLE_ENABLED=true` (no definirla en Render): `http://localhost:8080/h2-console` (JDBC URL: `jdbc:h2:mem:deporshop`, user `sa`, sin password)
 
 ## Autenticación
 
-La API usa JWT stateless. Los endpoints de catálogo (`productos`, `categorias`, `carrito`) son públicos; cualquier endpoint que se agregue a futuro sin declarar explícitamente en `SecurityConfig` requiere un token válido.
+La API usa JWT stateless. El catálogo (`productos`, `categorias`) es público solo para lectura y el carrito es público; cualquier endpoint que se agregue a futuro sin declarar explícitamente en `SecurityConfig` requiere un token válido.
 
 ### `POST /api/auth/register`
 
@@ -92,9 +92,9 @@ El token expira a las 24hs (`jwt.expiration-ms` en `application.properties`), fi
 |---|---|---|
 | GET | `/api/categorias` | Listar todas |
 | GET | `/api/categorias/{id}` | Obtener una |
-| POST | `/api/categorias` | Crear |
-| PUT | `/api/categorias/{id}` | Actualizar |
-| DELETE | `/api/categorias/{id}` | Eliminar |
+| POST | `/api/categorias` | Crear (cerrado: responde `403`) |
+| PUT | `/api/categorias/{id}` | Actualizar (cerrado: responde `403`) |
+| DELETE | `/api/categorias/{id}` | Eliminar (cerrado: responde `403`) |
 
 ### Productos
 
@@ -104,9 +104,9 @@ El token expira a las 24hs (`jwt.expiration-ms` en `application.properties`), fi
 | GET | `/api/productos/{id}` | Obtener uno |
 | GET | `/api/productos/categoria/{categoriaId}` | Filtrar por categoría |
 | GET | `/api/productos/buscar/{termino}` | Buscar por nombre |
-| POST | `/api/productos` | Crear |
-| PUT | `/api/productos/{id}` | Actualizar |
-| DELETE | `/api/productos/{id}` | Eliminar |
+| POST | `/api/productos` | Crear (cerrado: responde `403`) |
+| PUT | `/api/productos/{id}` | Actualizar (cerrado: responde `403`) |
+| DELETE | `/api/productos/{id}` | Eliminar (cerrado: responde `403`) |
 
 ### Carrito (por sesión)
 
@@ -147,4 +147,4 @@ H2 en memoria (`spring.jpa.hibernate.ddl-auto=create-drop`). Los datos se recrea
 
 - CORS: orígenes permitidos configurables vía `CORS_ALLOWED_ORIGINS` (variable de entorno, coma-separada), default `http://localhost:5173,http://localhost:3000`. Ver `app.cors.allowed-origins` en `application.properties` y `SecurityConfig`.
 - `JWT_SECRET` también es variable de entorno (con default solo para dev local — no reusar ese default si el repo es público).
-- Los campos `precio`, `stock`, etc. en `Producto`/`Categoria` tienen validación `@Positive`/`@NotBlank`: un `PUT` que omita esos campos ahora es rechazado con `400` en vez de conservar el valor anterior silenciosamente.
+- Los campos `precio`, `stock`, etc. en `Producto`/`Categoria` tienen validación `@Positive`/`@NotBlank`.
