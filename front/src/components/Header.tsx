@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useCartStore, ENVIO_GRATIS_DESDE } from '../store/cartStore';
 import { useAuthStore } from '../store/authStore';
 import { useProductStore } from '../store/productStore';
 import { formatearPrecio } from '../services/api';
 import AvisoArranque from './AvisoArranque';
+import AvisoCategorias, { AnuncioCategorias } from './AvisoCategorias';
 import Logo from './Logo';
 import SearchBar from './SearchBar';
 import Icon from './Icons';
@@ -59,11 +60,20 @@ export default function Header() {
             <Logo />
           </Link>
 
-          <nav className="hidden xl:flex flex-1 items-center gap-6 min-w-0" aria-label="Navegación principal">
-            {links.map((l) => (
-              <Link key={l.to} to={l.to} aria-current={l.active ? 'page' : undefined} className={linkClass(l.active, l.destacado)}>
-                {l.label}
-              </Link>
+          <nav id="nav-principal" className="hidden xl:flex flex-1 items-center gap-6 min-w-0" aria-label="Navegación principal">
+            {links.map((l, i) => (
+              <Fragment key={l.to}>
+                <Link to={l.to} aria-current={l.active ? 'page' : undefined} className={linkClass(l.active, l.destacado)}>
+                  {l.label}
+                </Link>
+                {/* Sin categorías por un error: el aviso ocupa su lugar, después de "Productos". */}
+                {i === 0 && (
+                  <AvisoCategorias
+                    compacto
+                    destinoFoco={() => document.querySelector<HTMLElement>('#nav-principal a[href^="/productos?categoriaId="]')}
+                  />
+                )}
+              </Fragment>
             ))}
           </nav>
 
@@ -103,6 +113,7 @@ export default function Header() {
       </div>
 
       {esperandoCatalogo && <AvisoArranque />}
+      <AnuncioCategorias />
 
       {menuOpen && (
         <nav
@@ -111,24 +122,38 @@ export default function Header() {
           aria-label="Navegación móvil"
         >
           <ul className="container-app flex flex-col py-2">
-            {[...links, { ...cuenta, destacado: false, mobileOnly: true }].map((l) => (
-              <li key={l.to} className={'mobileOnly' in l ? 'sm:hidden' : ''}>
-                <Link
-                  to={l.to}
-                  onClick={close}
-                  aria-current={l.active ? 'page' : undefined}
-                  className={`flex items-center justify-between py-3.5 border-b border-borde last:border-0 text-body-strong font-bold ${
-                    l.destacado || l.active ? 'text-esmeralda' : 'text-bosque'
-                  }`}
-                >
-                  {l.label}
-                  <Icon name="arrow-right" size={18} />
-                </Link>
-              </li>
+            {[...links, { ...cuenta, destacado: false, mobileOnly: true }].map((l, i) => (
+              <Fragment key={l.to}>
+                <li className={'mobileOnly' in l ? 'sm:hidden' : ''}>
+                  <Link
+                    to={l.to}
+                    onClick={close}
+                    aria-current={l.active ? 'page' : undefined}
+                    className={`flex items-center justify-between py-3.5 border-b border-borde last:border-0 text-body-strong font-bold ${
+                      l.destacado || l.active ? 'text-esmeralda' : 'text-bosque'
+                    }`}
+                  >
+                    {l.label}
+                    <Icon name="arrow-right" size={18} />
+                  </Link>
+                </li>
+                {i === 0 && <AvisoCategoriasMenu />}
+              </Fragment>
             ))}
           </ul>
         </nav>
       )}
     </header>
+  );
+}
+
+// En el menú móvil el aviso va en su propio ítem, solo si hay que mostrarlo (si no, quedaría un <li> vacío).
+function AvisoCategoriasMenu() {
+  const visible = useProductStore((s) => s.errorCategorias && s.categorias.length === 0);
+  if (!visible) return null;
+  return (
+    <li className="py-2">
+      <AvisoCategorias destinoFoco={() => document.querySelector<HTMLElement>('#menu-movil a[href^="/productos?categoriaId="]')} />
+    </li>
   );
 }

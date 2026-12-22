@@ -21,6 +21,8 @@ interface ProductState {
   productosCargados: boolean;
   cargandoProductos: boolean;
   cargandoCategorias: boolean;
+  /** Falló la última carga de categorías y no hay ninguna para mostrar (los productos pueden estar bien). */
+  errorCategorias: boolean;
   /** Lo informa el detalle de producto, para que el header muestre el aviso de demora. */
   cargandoDetalle: boolean;
   error: string | null;
@@ -74,6 +76,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   productosCargados: false,
   cargandoProductos: false,
   cargandoCategorias: false,
+  errorCategorias: false,
   cargandoDetalle: false,
   error: null,
 
@@ -84,7 +87,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
         const productos = await api.getProductos();
         set({ productos, productosCargados: true });
       } catch (err) {
-        console.error('Error al cargar productos:', err);
+        api.logError('Error al cargar productos', err);
         // Si ya hay productos en pantalla se mantienen, aunque falle la actualización.
         if (!get().productosCargados) {
           set({ error: 'No pudimos cargar los productos. Intentá de nuevo en unos minutos.' });
@@ -102,9 +105,11 @@ export const useProductStore = create<ProductState>()((set, get) => ({
       set({ cargandoCategorias: true });
       try {
         const categorias = await api.getCategorias();
-        set({ categorias });
+        set({ categorias, errorCategorias: false });
       } catch (err) {
-        console.error('Error al cargar categorías:', err);
+        api.logError('Error al cargar categorías', err);
+        // Como con los productos: si ya había categorías se mantienen y no se avisa nada.
+        if (get().categorias.length === 0) set({ errorCategorias: true });
       } finally {
         pedidoCategorias = null;
         set({ cargandoCategorias: false });

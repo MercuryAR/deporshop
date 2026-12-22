@@ -56,7 +56,7 @@ El catálogo es de solo lectura por la API (no hay rol de administrador), así q
 
 ### Manejo de errores centralizado
 
-`GlobalExceptionHandler` (`@RestControllerAdvice`) traduce excepciones a una forma de respuesta consistente (`{status, error, timestamp}`, con `fieldErrors` en validaciones) en vez de dejar que cada controller maneje sus propios try/catch. Las excepciones de dominio (`EmailYaRegistradoException`, `CredencialesInvalidasException`, `CantidadInvalidaException` → 400, `StockInsuficienteException` → 409) son tipos propios en vez de `RuntimeException` genérica, para poder mapear cada una a su status HTTP correcto (400 vs 401) sin inspeccionar mensajes de texto.
+`GlobalExceptionHandler` (`@RestControllerAdvice`) traduce excepciones a una forma de respuesta consistente (`{status, error, timestamp}`, con `fieldErrors` en validaciones) en vez de dejar que cada controller maneje sus propios try/catch. Las excepciones de dominio (`EmailYaRegistradoException`, `CredencialesInvalidasException`, `CantidadInvalidaException` → 400, `StockInsuficienteException` → 409) son tipos propios en vez de `RuntimeException` genérica, para poder mapear cada una a su status HTTP correcto (400 vs 401) sin inspeccionar mensajes de texto. Los errores estándar de Spring MVC responden con su código (404 ruta inexistente, 405 con `Allow`, 415) y cualquier otra excepción es un 500 con un mensaje genérico, registrada completa solo en el log del servidor: ningún mensaje repite valores del cliente ni detalles internos.
 
 ## Frontend
 

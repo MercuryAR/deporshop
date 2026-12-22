@@ -65,8 +65,7 @@ export default function Contact() {
     setTouched({ nombre: true, email: true, telefono: true, asunto: true, mensaje: true });
 
     if (Object.keys(validationErrors).length === 0) {
-      // No backend endpoint for contact submissions yet — simulate success like the old site did.
-      console.log('Formulario de contacto enviado:', values);
+      // Todavía no hay endpoint de contacto: se simula el envío. No se loguean los datos (son personales).
       setSubmitted(true);
       setValues(initialValues);
       setTouched({});

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { getMisPedidos } from '../services/api';
+import { getMisPedidos, logError } from '../services/api';
 import type { Pedido } from '../types/Pedido';
 import OrderCard from '../components/OrderCard';
 import Icon from '../components/Icons';
@@ -28,7 +28,7 @@ export default function User() {
         if (activo) setPedidos(data);
       })
       .catch((err) => {
-        console.error('Error al obtener pedidos:', err);
+        logError('Error al obtener pedidos', err);
         if (activo) setError('No se pudo cargar tu historial de pedidos.');
       })
       .finally(() => {

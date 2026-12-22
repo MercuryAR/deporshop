@@ -68,7 +68,7 @@ public class PedidoService {
         for (Map.Entry<Long, Integer> entrada : cantidades.entrySet()) {
             Producto producto = productoService.obtenerPorId(entrada.getKey())
                 .orElseThrow(() -> new RecursoNoEncontradoException(
-                    "Producto no encontrado: " + entrada.getKey()));
+                    "Uno de los productos del pedido ya no existe."));
             if (entrada.getValue() > CantidadPermitida.MAXIMO_POR_PRODUCTO) {
                 throw new CantidadInvalidaException("Podés pedir hasta " + CantidadPermitida.MAXIMO_POR_PRODUCTO
                     + " unidades de «" + producto.nombre + "».");
@@ -104,12 +104,14 @@ public class PedidoService {
         return pedidoRepository.save(pedido);
     }
 
+    @Transactional(readOnly = true)
     public List<Pedido> obtenerPorUsuario(String emailUsuario) {
         Usuario usuario = usuarioService.buscarPorEmail(emailUsuario)
             .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
         return pedidoRepository.findByUsuario_IdOrderByFechaDesc(usuario.id);
     }
 
+    @Transactional(readOnly = true)
     public Pedido obtenerPorId(Long id, String emailUsuario) {
         Pedido pedido = pedidoRepository.findById(id)
             .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado"));

@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useProductStore } from '../store/productStore';
 import ProductCard from './ProductCard';
 import { ProductGridSkeleton } from './ProductCardSkeleton';
 import ErrorCarga from './ErrorCarga';
+import AvisoCategorias from './AvisoCategorias';
 import Icon from './Icons';
 
 interface ProductListProps {
@@ -20,6 +21,8 @@ export default function ProductList({ showFilters = true }: ProductListProps) {
     resetFiltros,
     getProductosFiltrados,
   } = useProductStore();
+
+  const grupoCategorias = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchCatalogo();
@@ -69,7 +72,7 @@ export default function ProductList({ showFilters = true }: ProductListProps) {
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por categoría">
+            <div ref={grupoCategorias} className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por categoría">
               <button
                 type="button"
                 className={filtros.categoriaId === 'all' ? 'chip-active' : 'chip'}
@@ -93,6 +96,14 @@ export default function ProductList({ showFilters = true }: ProductListProps) {
                   </button>
                 );
               })}
+              <AvisoCategorias
+                className="self-center"
+                // Tras recuperar las categorías: la primera categoría, o "Todas" si vino la lista vacía.
+                destinoFoco={() => {
+                  const chips = grupoCategorias.current?.querySelectorAll<HTMLElement>('button');
+                  return chips?.[1] ?? chips?.[0];
+                }}
+              />
             </div>
 
             <div className="flex flex-wrap gap-x-6 gap-y-3">

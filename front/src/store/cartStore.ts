@@ -45,7 +45,7 @@ export const useCartStore = create<CartState>()(
             loading: false,
           });
         } catch (err) {
-          console.error('Error al obtener el carrito:', err);
+          api.logError('Error al obtener el carrito', err);
           set({ loading: false, error: 'No se pudo cargar el carrito.' });
         }
       },
@@ -61,7 +61,7 @@ export const useCartStore = create<CartState>()(
             loading: false,
           });
         } catch (err) {
-          console.error('Error al agregar al carrito:', err);
+          api.logError('Error al agregar al carrito', err);
           set({ loading: false, error: api.mensajeDeError(err, 'No se pudo agregar el producto al carrito.') });
           throw err;
         }
@@ -73,7 +73,7 @@ export const useCartStore = create<CartState>()(
           await api.removeFromCart(productoId);
           await get().fetchCart();
         } catch (err) {
-          console.error('Error al eliminar del carrito:', err);
+          api.logError('Error al eliminar del carrito', err);
           set({ loading: false, error: 'No se pudo eliminar el producto.' });
         }
       },
@@ -93,7 +93,7 @@ export const useCartStore = create<CartState>()(
             loading: false,
           });
         } catch (err) {
-          console.error('Error al actualizar cantidad:', err);
+          api.logError('Error al actualizar cantidad', err);
           set({ loading: false, error: api.mensajeDeError(err, 'No se pudo actualizar la cantidad.') });
         }
       },
@@ -104,7 +104,7 @@ export const useCartStore = create<CartState>()(
           await api.clearCart();
           set({ items: [], total: 0, cantidad: 0, loading: false });
         } catch (err) {
-          console.error('Error al vaciar el carrito:', err);
+          api.logError('Error al vaciar el carrito', err);
           set({ loading: false, error: 'No se pudo vaciar el carrito.' });
         }
       },
