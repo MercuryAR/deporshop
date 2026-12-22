@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
-import { crearPedido, formatearPrecio, mensajeDeError } from '../services/api';
+import { crearPedido, esCambioDeCuenta, formatearPrecio, mensajeDeError } from '../services/api';
 import LineItem from '../components/LineItem';
 
 export default function Checkout() {
@@ -21,8 +21,13 @@ export default function Checkout() {
       navigate('/perfil', { state: { pedidoConfirmado: pedido.id } });
     } catch (err) {
       console.error('Error al confirmar el pedido:', err);
-      // 409: falta stock de algún producto (el mensaje dice cuál y cuántas unidades quedan); nada se descontó.
-      setError(mensajeDeError(err, 'No se pudo confirmar el pedido. Intenta nuevamente.'));
+      if (esCambioDeCuenta(err)) {
+        // Otra pestaña dejó conectada otra cuenta: el pedido no se creó y el carrito sigue igual.
+        setError('Cambió la cuenta con la que estás conectado. Revisá tu pedido y confirmá de nuevo.');
+      } else {
+        // 409: falta stock de algún producto (el mensaje dice cuál y cuántas unidades quedan); nada se descontó.
+        setError(mensajeDeError(err, 'No se pudo confirmar el pedido. Intenta nuevamente.'));
+      }
       setConfirmando(false);
     }
   }

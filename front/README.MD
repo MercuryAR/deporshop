@@ -62,13 +62,13 @@ src/
 | `/perfil` | User | Sí |
 | `/contacto` | Contact | No |
 
-Las rutas protegidas usan `components/ProtectedRoute.tsx`, que redirige a `/login` si `authStore` no tiene sesión activa.
+Las rutas protegidas usan `components/ProtectedRoute.tsx`, que redirige a `/login` si `authStore` no tiene sesión activa y, después de iniciar sesión, vuelve a la ruta de origen. Si la API rechaza el token guardado (`401`, por ejemplo tras un redeploy que borra la base), la sesión se cierra, el carrito se conserva y `/login` muestra "Tu sesión venció. Iniciá sesión de nuevo." Detalle en [ARCHITECTURE.md](../ARCHITECTURE.md#sesión-vencida).
 
 ## Estado global (Zustand)
 
 - **`productStore`** — catálogo, categorías, filtros (categoría/búsqueda) y orden (precio, nombre, rating).
 - **`cartStore`** — ítems del carrito, actualizado a partir de la respuesta de cada mutación (`agregar`/`actualizar`/`eliminar`/`limpiar` contra `/api/carrito`) y persistido en `localStorage`. A propósito **no** se re-sincroniza automáticamente contra el backend en cada carga de página: el carrito vive en la sesión HTTP del servidor, que no persiste de forma confiable entre recargas en una SPA cross-origin, así que el estado local (localStorage) es la fuente de verdad.
-- **`authStore`** — usuario, token JWT y `isAuthenticated`, persistido en `localStorage`. El token se inyecta automáticamente en cada request saliente vía interceptor de axios (`services/api.ts`).
+- **`authStore`** — usuario, token JWT y `isAuthenticated`, persistido en `localStorage`. El token se inyecta automáticamente en cada request saliente vía interceptor de axios (`services/api.ts`), y un interceptor de respuesta cierra la sesión ante un `401` (`expirarSesion`).
 
 `services/api.ts` también expone `formatearPrecio` (formato ARS), `crearPedido(items)` y `getMisPedidos()` — el checkout arma el pedido con los items del `cartStore` local (no del carrito de sesión), y el backend recalcula los precios reales. Los errores `400`/`409` de la API (cantidad inválida, sin stock suficiente) se muestran con el mensaje que devuelve el backend, vía `mensajeDeError(err, fallback)`: en la tarjeta y el detalle del producto al agregar, en el carrito al cambiar cantidades y en el checkout al confirmar.
 

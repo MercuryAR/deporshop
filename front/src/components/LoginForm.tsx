@@ -1,7 +1,35 @@
 import { useState } from 'react';
 import { isAxiosError } from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import type { EstadoLogin } from './ProtectedRoute';
+
+const DESTINO_POR_DEFECTO = '/perfil';
+
+// Caracteres de control: el parser de URL los descarta, así "/\t/otro.sitio" se volvería "//otro.sitio".
+function tieneCaracteresDeControl(texto: string): boolean {
+  return [...texto].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f);
+}
+
+/**
+ * A dónde volver después de iniciar sesión: la ruta protegida de la que vino el usuario. Solo se
+ * aceptan rutas internas: empiezan con "/" pero no con "//" ni "/\", no tienen caracteres de
+ * control y resuelven al mismo origen. Nunca /login. Si no, /perfil.
+ */
+function destinoTrasLogin(estado: EstadoLogin | null): string {
+  const from = estado?.from;
+  if (!from || typeof from.pathname !== 'string') return DESTINO_POR_DEFECTO;
+  const destino = `${from.pathname}${typeof from.search === 'string' ? from.search : ''}${typeof from.hash === 'string' ? from.hash : ''}`;
+  if (!destino.startsWith('/') || destino.startsWith('//') || destino.startsWith('/\\')) return DESTINO_POR_DEFECTO;
+  if (tieneCaracteresDeControl(destino)) return DESTINO_POR_DEFECTO;
+  try {
+    const url = new URL(destino, window.location.origin);
+    if (url.origin !== window.location.origin || url.pathname === '/login') return DESTINO_POR_DEFECTO;
+  } catch {
+    return DESTINO_POR_DEFECTO;
+  }
+  return destino;
+}
 
 export default function LoginForm() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -14,17 +42,19 @@ export default function LoginForm() {
   const register = useAuthStore((s) => s.register);
   const loading = useAuthStore((s) => s.loading);
   const navigate = useNavigate();
+  const estado = useLocation().state as EstadoLogin | null;
+  const [avisoVencida, setAvisoVencida] = useState(Boolean(estado?.sesionVencida));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitError(null);
+    setAvisoVencida(false);
     try {
       if (mode === 'login') {
         await login(email, password);
       } else {
         await register(nombre, email, password);
       }
-      navigate('/perfil');
     } catch (err) {
       if (isAxiosError(err) && err.response?.status === 429) {
         setSubmitError('Demasiados intentos. Esperá unos minutos y volvé a intentar.');
@@ -35,7 +65,10 @@ export default function LoginForm() {
           ? 'Email o contraseña incorrectos.'
           : 'No se pudo crear la cuenta. Intenta nuevamente.',
       );
+      return;
     }
+    // Fuera del try: un error al navegar no debe mostrarse como credenciales incorrectas.
+    navigate(destinoTrasLogin(estado), { replace: true });
   }
 
   const tabClass = (activo: boolean) =>
@@ -53,6 +86,12 @@ export default function LoginForm() {
           Crear cuenta
         </button>
       </div>
+
+      {avisoVencida && (
+        <p role="status" className="text-body-sm text-bosque bg-menta rounded-sm px-4 py-3 mb-5">
+          Tu sesión venció. Iniciá sesión de nuevo.
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {mode === 'register' && (
