@@ -13,7 +13,7 @@ SPA de la tienda DeporShop, construida con React + TypeScript. Consume la API RE
 
 ## Requisitos
 
-- Node 18+
+- Node 20.19+ o 22.12+ (lo exige Vite 8; Render usa la versión de `.node-version`)
 - El backend corriendo en `http://localhost:8080` (ver [back/README.md](../back/README.md)) — la app hace fetch de datos reales, no tiene mocks.
 
 ## Instalación y ejecución

@@ -4,17 +4,17 @@ API REST para la tienda de zapatillas deportivas DeporShop, construida con Sprin
 
 ## Stack
 
-- Java 17, Spring Boot 3.2
-- Spring Security + JWT (`io.jsonwebtoken`)
-- Spring Data JPA + H2 (en memoria)
+- Java 17, Spring Boot 4.2 (Spring Framework 7.1, Spring Security 7.2, Hibernate 7.4, Tomcat 11, Jackson 3)
+- Spring Security + JWT (`io.jsonwebtoken` 0.13)
+- Spring Data JPA + H2 2.5 (en memoria)
 - Bean Validation (Jakarta)
-- springdoc-openapi (Swagger UI)
-- Lombok, Maven
+- springdoc-openapi 3.3 (Swagger UI)
+- Lombok 1.18.48, Maven
 
 ## Requisitos
 
-- Java 17+
-- Maven 3.6+
+- Java 17 a 25 (la imagen Docker de Render usa Java 17; también se probó con 21 y 25)
+- Maven 3.6.3+
 
 ## Instalación y ejecución
 
@@ -38,8 +38,6 @@ mvn test
 
 139 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`), de `JwtTokenProvider`, `LimiteIntentosAuth` e `IpCliente`, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest`, `LimiteLoginIntegrationTest`, `TokenCuentaIntegrationTest`, `CarritoControllerIntegrationTest`, `StockPedidosIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
 
-> Nota de entorno: Lombok 1.18.30 no procesa anotaciones con JDK 25; si Maven corre con ese JDK, los DTOs quedan sin getters y la validación de pedidos falla. Usá JDK 17 o 21 (`JAVA_HOME`).
->
 > Nota de entorno: si corrés en un JDK muy nuevo (25+), Mockito puede fallar al instrumentar clases concretas con el mock maker "inline" por defecto. El repo ya incluye `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` forzando el mock maker "subclass", que evita el problema.
 
 ## Acceso
