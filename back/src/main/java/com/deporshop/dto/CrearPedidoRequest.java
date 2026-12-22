@@ -15,6 +15,5 @@ public class CrearPedidoRequest {
 
     @NotEmpty(message = "El pedido debe tener al menos un producto")
     @Size(max = MAXIMO_ITEMS, message = "Un pedido puede tener hasta " + MAXIMO_ITEMS + " ítems.")
-    @Valid
-    public List<ItemPedidoRequest> items;
+    public List<@Valid ItemPedidoRequest> items;
 }
