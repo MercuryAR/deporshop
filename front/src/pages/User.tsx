@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { getMisPedidos } from '../services/api';
 import type { Pedido } from '../types/Pedido';
@@ -9,7 +9,7 @@ import Icon from '../components/Icons';
 export default function User() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
-  const navigate = useNavigate();
+  const token = useAuthStore((s) => s.token);
   const location = useLocation();
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -20,7 +20,9 @@ export default function User() {
 
   useEffect(() => {
     let activo = true;
+    if (!token) return;
     setLoading(true);
+    setError(null);
     getMisPedidos()
       .then((data) => {
         if (activo) setPedidos(data);
@@ -35,12 +37,8 @@ export default function User() {
     return () => {
       activo = false;
     };
-  }, []);
-
-  function handleLogout() {
-    logout();
-    navigate('/');
-  }
+    // Si la pestaña adopta otra sesión (guardada por otra pestaña), se vuelven a pedir los pedidos.
+  }, [token]);
 
   return (
     <div className="container-app py-10 md:py-14 max-w-3xl">
@@ -55,7 +53,8 @@ export default function User() {
           <p className="text-h4 font-bold truncate">{user?.nombre ?? '—'}</p>
           <p className="text-body-sm text-musgo truncate">{user?.email ?? '—'}</p>
         </div>
-        <button type="button" className="btn-secondary btn-sm self-start sm:self-center" onClick={handleLogout}>
+        {/* ProtectedRoute lleva al inicio al ver un cierre manual, sin pasar por /login. */}
+        <button type="button" className="btn-secondary btn-sm self-start sm:self-center" onClick={logout}>
           Cerrar sesión
         </button>
       </div>

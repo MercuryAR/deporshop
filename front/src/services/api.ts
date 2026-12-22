@@ -6,6 +6,16 @@ import type { Carrito } from '../types/Carrito';
 import type { AuthResponse, LoginRequest, RegisterRequest } from '../types/Usuario';
 import type { Pedido } from '../types/Pedido';
 import { useAuthStore } from '../store/authStore';
+import { mismaCuenta } from './jwt';
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Token tal como estaba en el store al enviar el request (axios puede sanear el header). */
+    tokenEnviado?: string;
+    /** Ya se reintentó una vez con la sesión (de la misma cuenta) que otra pestaña guardó. */
+    reintentoConOtraSesion?: boolean;
+  }
+}
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api';
 
@@ -20,15 +30,73 @@ export const api: AxiosInstance = axios.create({
   withCredentials: true,
 });
 
-// Attach the JWT (once auth is wired up) to every outgoing request.
+// Agrega el JWT a cada request saliente.
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
   if (token) {
     config.headers = config.headers ?? {};
     config.headers.Authorization = `Bearer ${token}`;
+    config.tokenEnviado = token;
   }
   return config;
 });
+
+// Sesión vencida: un 401 en un request que llevó token significa que la API ya no lo acepta
+// (vencido, firma de otro secreto o cuenta que ya no existe tras un redeploy). Se cierra la sesión
+// sin tocar el carrito y `ProtectedRoute` lleva a /login con el aviso. En /auth/login y
+// /auth/register un 401 significa credenciales incorrectas y lo maneja el formulario.
+const RUTAS_DE_CREDENCIALES = /^\/?auth\/(login|register)(?:[?#]|$)/;
+
+// Errores de requests rechazados porque, entre tanto, la pestaña pasó a otra cuenta (la que otra
+// pestaña dejó guardada). No se reintentan: ver `esCambioDeCuenta`.
+const erroresPorCambioDeCuenta = new WeakSet<object>();
+
+/**
+ * true si el request falló porque la sesión pasó a otra cuenta mientras estaba en curso. La
+ * pantalla ya muestra la cuenta nueva; el usuario tiene que revisar y repetir la acción.
+ */
+export function esCambioDeCuenta(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && erroresPorCambioDeCuenta.has(err);
+}
+
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (isAxiosError(error) && error.response?.status === 401 && error.config) {
+    const config = error.config;
+    const { url = '', tokenEnviado } = config;
+    if (tokenEnviado && !RUTAS_DE_CREDENCIALES.test(url)) {
+      useAuthStore.getState().expirarSesion(tokenEnviado);
+      // Si en vez de cerrar se adoptó la sesión que otra pestaña guardó:
+      // - misma cuenta (mismo uid y email en el token): se reintenta una vez con el token nuevo
+      //   (lo pone el interceptor de request). Es seguro: la API rechazó el request sin procesarlo.
+      // - otra cuenta: nunca se reintenta (un pedido quedaría a nombre de otra persona). El error
+      //   vuelve al llamador marcado con `esCambioDeCuenta`.
+      const tokenActual = useAuthStore.getState().token;
+      if (tokenActual && tokenActual !== tokenEnviado) {
+        if (mismaCuenta(tokenEnviado, tokenActual) && !config.reintentoConOtraSesion) {
+          return api.request({ ...config, reintentoConOtraSesion: true });
+        }
+        if (!mismaCuenta(tokenEnviado, tokenActual)) erroresPorCambioDeCuenta.add(error);
+      }
+    }
+  }
+  return Promise.reject(error);
+});
+
+let sesionGuardadaValidada = false;
+
+/**
+ * Una vez por carga de la app: si hay un token guardado, comprueba que la API lo siga aceptando
+ * con `GET /pedidos/mis-pedidos` (el único endpoint de lectura que exige sesión); el interceptor de
+ * arriba cierra la sesión ante un 401. En /perfil ese mismo pedido ya está en curso y se comparte,
+ * así que no suma requests. Un token con `exp` vencido ni llega acá: authStore lo descarta al hidratarse.
+ */
+export function validarSesionGuardada(): void {
+  if (sesionGuardadaValidada) return;
+  sesionGuardadaValidada = true;
+  if (!useAuthStore.getState().token) return;
+  // Errores de red o API dormida: no se decide nada; el 401 ya lo resolvió el interceptor.
+  getMisPedidos().catch(() => undefined);
+}
 
 // La API puede tardar ~91 s en responder si estaba dormida. Solo para las lecturas del catálogo.
 const TIMEOUT_CATALOGO_MS = 120_000;
@@ -125,9 +193,23 @@ export async function crearPedido(items: ItemPedidoRequest[]): Promise<Pedido> {
   return data;
 }
 
-export async function getMisPedidos(): Promise<Pedido[]> {
-  const { data } = await api.get<Pedido[]>('/pedidos/mis-pedidos');
-  return data;
+// Mientras hay un pedido en curso con el mismo token se comparte (la validación de sesión al cargar
+// y /perfil lo piden a la vez). Con otro token (la pestaña adoptó otra sesión) se pide de nuevo.
+let pedidoMisPedidos: { token: string | null; promesa: Promise<Pedido[]> } | null = null;
+
+export function getMisPedidos(): Promise<Pedido[]> {
+  const token = useAuthStore.getState().token;
+  if (pedidoMisPedidos?.token === token) return pedidoMisPedidos.promesa;
+  const actual = {
+    token,
+    promesa: api.get<Pedido[]>('/pedidos/mis-pedidos').then(({ data }) => data),
+  };
+  pedidoMisPedidos = actual;
+  const limpiar = () => {
+    if (pedidoMisPedidos === actual) pedidoMisPedidos = null;
+  };
+  actual.promesa.then(limpiar, limpiar);
+  return actual.promesa;
 }
 
 // ============================================
