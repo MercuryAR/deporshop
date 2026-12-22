@@ -36,8 +36,10 @@ java -jar target/deporshop-api-1.0.0.jar
 mvn test
 ```
 
-91 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`), de `JwtTokenProvider`, `LimiteIntentosAuth` e `IpCliente`, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest`, `LimiteLoginIntegrationTest`, `TokenCuentaIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
+139 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`), de `JwtTokenProvider`, `LimiteIntentosAuth` e `IpCliente`, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest`, `LimiteLoginIntegrationTest`, `TokenCuentaIntegrationTest`, `CarritoControllerIntegrationTest`, `StockPedidosIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
 
+> Nota de entorno: Lombok 1.18.30 no procesa anotaciones con JDK 25; si Maven corre con ese JDK, los DTOs quedan sin getters y la validación de pedidos falla. Usá JDK 17 o 21 (`JAVA_HOME`).
+>
 > Nota de entorno: si corrés en un JDK muy nuevo (25+), Mockito puede fallar al instrumentar clases concretas con el mock maker "inline" por defecto. El repo ya incluye `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` forzando el mock maker "subclass", que evita el problema.
 
 ## Acceso
@@ -127,6 +129,8 @@ El token expira a las 24hs (`jwt.expiration-ms` en `application.properties`), fi
 | DELETE | `/api/carrito/limpiar` | Vaciar carrito |
 | GET | `/api/carrito/total` | Total del carrito |
 
+`cantidad` tiene que ser un entero entre 1 y 99 (tope por producto). Fuera de rango, con decimales o con texto → `400`. Si lo acumulado en el carrito supera el stock del producto o el tope de 99 → `409` con un mensaje para el usuario, por ejemplo `{ "status": 409, "error": "No hay stock suficiente de «Trail Blazer»: quedan 3 unidades." }`; el carrito queda como estaba. En `actualizar`, el stock solo se valida al subir: bajar siempre se permite, aunque siga por encima del stock (si no, el usuario quedaría trabado cuando el stock baja por otros pedidos). Cada ítem del carrito trae `stockDisponible` (stock actual del producto) para que el front marque los que lo superan. `cantidad=0` quita el producto (igual que antes) y un producto que no está en el carrito no cambia nada. Producto inexistente → `404`. El carrito no reserva stock: el control definitivo es al crear el pedido.
+
 ### Pedidos (requiere JWT)
 
 | Método | Ruta | Descripción |
@@ -137,6 +141,8 @@ El token expira a las 24hs (`jwt.expiration-ms` en `application.properties`), fi
 
 El precio de cada item **se recalcula siempre en el servidor** a partir del `Producto` actual (nunca se usa el precio que mande el cliente). El endpoint no depende del carrito de sesión: el frontend manda los items desde su propio estado (Zustand + localStorage), porque el carrito de sesión HTTP no persiste de forma confiable en una SPA cross-origin. Carrito vacío/sin items → `400`. Producto inexistente → `404`.
 
+**Stock.** Cada `cantidad` tiene que ser un entero entre 1 y 99 y un pedido admite hasta 50 ítems (si no, `400` con `fieldErrors`). Los ítems repetidos del mismo producto se suman en una sola línea (la suma también tiene tope de 99). Si hay stock para todo, se descuenta en la misma transacción que guarda el pedido (`201`). Si algún producto no alcanza, se rechaza el pedido entero con `409` y no se descuenta nada: `{ "status": 409, "error": "No hay stock suficiente de «Gorra»: queda 1 unidad." }` (o `"«Gorra» está sin stock."`). Cada producto se descuenta con un `UPDATE ... SET stock = stock - ? WHERE id = ? AND stock >= ?`, así dos pedidos simultáneos no pueden vender la misma unidad. El catálogo es de solo lectura por la API: el stock solo baja con pedidos y vuelve a los valores de `DataLoader` en cada reinicio o redeploy.
+
 ## Manejo de errores
 
 Todas las respuestas de error siguen esta forma (`exception/GlobalExceptionHandler.java`):
@@ -146,6 +152,12 @@ Todas las respuestas de error siguen esta forma (`exception/GlobalExceptionHandl
 ```
 
 Los errores de validación (`@Valid`) además incluyen `fieldErrors` con el detalle por campo.
+
+| Código | Cuándo |
+|---|---|
+| `400` | Datos inválidos: cantidad fuera de 1–99, no entera, con texto o como texto en el JSON (`"2"`), parámetro faltante, JSON mal formado |
+| `404` | Producto, pedido o usuario inexistente |
+| `409` | Sin stock suficiente (carrito o pedido) o tope de 99 unidades superado sumando lo que ya hay en el carrito |
 
 ## Base de datos
 

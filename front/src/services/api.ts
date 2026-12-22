@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import type { AxiosInstance } from 'axios';
 import type { Producto } from '../types/Producto';
 import type { Categoria } from '../types/Categoria';
@@ -133,6 +133,21 @@ export async function getMisPedidos(): Promise<Pedido[]> {
 // ============================================
 // UTILIDADES
 // ============================================
+
+/**
+ * Mensaje para mostrar al usuario a partir de un error de la API. Para 400, 404 y 409 usa el
+ * texto que manda el backend ({ error } o el primer fieldErrors); para el resto, el fallback.
+ */
+export function mensajeDeError(err: unknown, fallback: string): string {
+  if (!isAxiosError(err) || !err.response) return fallback;
+  const { status, data } = err.response;
+  if (![400, 404, 409].includes(status) || !data || typeof data !== 'object') return fallback;
+  const cuerpo = data as { error?: unknown; fieldErrors?: Record<string, unknown> };
+  const primerCampo = cuerpo.fieldErrors ? Object.values(cuerpo.fieldErrors)[0] : undefined;
+  if (typeof primerCampo === 'string' && primerCampo) return primerCampo;
+  if (typeof cuerpo.error === 'string' && cuerpo.error && cuerpo.error !== 'Error de validación') return cuerpo.error;
+  return fallback;
+}
 
 export function formatearPrecio(precio: number): string {
   return new Intl.NumberFormat('es-AR', {

@@ -14,6 +14,8 @@ public class CarritoItem {
     public int cantidad;
     public double subtotal;
     public String imagenUrl;
+    /** Stock actual del producto al devolver el carrito (no se reserva). Null si no se calculó. */
+    public Integer stockDisponible;
 
     public CarritoItem(Producto producto, int cantidad) {
         this.productoId = producto.id;
@@ -22,6 +24,7 @@ public class CarritoItem {
         this.cantidad = cantidad;
         this.subtotal = this.precio * cantidad;
         this.imagenUrl = producto.imagenUrl;
+        this.stockDisponible = producto.stock;
     }
 
     public void actualizar(int cantidad) {

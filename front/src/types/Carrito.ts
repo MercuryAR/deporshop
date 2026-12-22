@@ -5,6 +5,8 @@ export interface CarritoItem {
   cantidad: number;
   subtotal: number;
   imagenUrl?: string;
+  /** Stock del producto cuando el backend devolvió el carrito; puede faltar en carritos guardados antes. */
+  stockDisponible?: number;
 }
 
 export interface Carrito {

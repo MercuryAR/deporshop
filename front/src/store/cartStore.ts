@@ -18,6 +18,7 @@ interface CartState {
   removeItem: (productoId: number) => Promise<void>;
   updateQuantity: (productoId: number, cantidad: number) => Promise<void>;
   clear: () => Promise<void>;
+  clearError: () => void;
 
   getSubtotal: () => number;
   getEnvio: () => number;
@@ -61,7 +62,7 @@ export const useCartStore = create<CartState>()(
           });
         } catch (err) {
           console.error('Error al agregar al carrito:', err);
-          set({ loading: false, error: 'No se pudo agregar el producto al carrito.' });
+          set({ loading: false, error: api.mensajeDeError(err, 'No se pudo agregar el producto al carrito.') });
           throw err;
         }
       },
@@ -93,7 +94,7 @@ export const useCartStore = create<CartState>()(
           });
         } catch (err) {
           console.error('Error al actualizar cantidad:', err);
-          set({ loading: false, error: 'No se pudo actualizar la cantidad.' });
+          set({ loading: false, error: api.mensajeDeError(err, 'No se pudo actualizar la cantidad.') });
         }
       },
 
@@ -107,6 +108,8 @@ export const useCartStore = create<CartState>()(
           set({ loading: false, error: 'No se pudo vaciar el carrito.' });
         }
       },
+
+      clearError: () => set({ error: null }),
 
       getSubtotal: () => get().total,
       getEnvio: () => (get().total >= ENVIO_GRATIS_DESDE || get().total === 0 ? 0 : COSTO_ENVIO),

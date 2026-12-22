@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Producto } from '../types/Producto';
-import { getProducto, formatearPrecio } from '../services/api';
+import { getProducto, formatearPrecio, mensajeDeError } from '../services/api';
 import { useProductStore } from '../store/productStore';
 import { useCartStore, ENVIO_GRATIS_DESDE } from '../store/cartStore';
 import ErrorCarga from '../components/ErrorCarga';
@@ -26,6 +26,7 @@ export default function ProductDetail() {
   const [cantidad, setCantidad] = useState(1);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  const [errorAgregar, setErrorAgregar] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -38,8 +39,10 @@ export default function ProductDetail() {
       .catch((err) => {
         if (!vigente) return;
         setProducto(null);
-        // Sin mensaje se muestra "Producto no encontrado", donde reintentar no ayuda.
-        if (!isAxiosError(err) || err.response?.status !== 404) {
+        // Sin mensaje se muestra "Producto no encontrado", donde reintentar no ayuda:
+        // 404 (no existe) o 400 (id inválido, por ejemplo /producto/abc).
+        const status = isAxiosError(err) ? err.response?.status : undefined;
+        if (status !== 404 && status !== 400) {
           setError('No pudimos cargar el producto. Intentá de nuevo en unos minutos.');
         }
       })
@@ -102,10 +105,13 @@ export default function ProductDetail() {
 
   async function handleAdd() {
     setAdding(true);
+    setErrorAgregar(null);
     try {
       await addItem(producto!.id, cantidad);
       setAdded(true);
       setTimeout(() => setAdded(false), 2000);
+    } catch (err) {
+      setErrorAgregar(mensajeDeError(err, 'No se pudo agregar el producto al carrito.'));
     } finally {
       setAdding(false);
     }
@@ -188,6 +194,11 @@ export default function ProductDetail() {
               )}
             </button>
           </div>
+          {errorAgregar && (
+            <p role="alert" className="text-body-sm text-error bg-error-suave rounded-sm px-4 py-3 mt-4">
+              {errorAgregar}
+            </p>
+          )}
 
           <ul className="grid gap-3 mt-8 text-body-sm">
             <li className="flex items-center gap-3">

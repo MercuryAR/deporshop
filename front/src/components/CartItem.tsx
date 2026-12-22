@@ -12,6 +12,8 @@ interface CartItemProps {
 export default function CartItem({ item }: CartItemProps) {
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
+  const stock = item.stockDisponible;
+  const superaStock = stock !== undefined && item.cantidad > stock;
 
   return (
     <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 p-3 bg-white border border-borde rounded-md">
@@ -21,12 +23,20 @@ export default function CartItem({ item }: CartItemProps) {
         <p className="text-body-strong font-bold truncate">{item.nombre}</p>
         <p className="text-caption text-musgo">{formatearPrecio(item.precio)} c/u</p>
         <p className="font-price font-extrabold text-price">{formatearPrecio(item.subtotal)}</p>
+        {superaStock && (
+          <p className="text-caption text-error">
+            {stock === 0
+              ? 'Sin stock: quitalo del carrito para poder comprar.'
+              : `${stock === 1 ? 'Queda 1 unidad' : `Quedan ${stock} unidades`}: bajá la cantidad para poder comprar.`}
+          </p>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 w-full sm:w-auto pl-[92px] sm:pl-0">
         <QuantityStepper
           value={item.cantidad}
           onChange={(c) => updateQuantity(item.productoId, c)}
+          max={stock !== undefined ? Math.min(Math.max(stock, 1), 99) : undefined}
           label={`Cantidad de ${item.nombre}`}
         />
         <button

@@ -46,9 +46,17 @@ Los endpoints de catálogo (`Producto`, `Categoria`) siguen serializando la enti
 
 En vez de pelear con cookies cross-origin para una operación que involucra dinero, se movió la fuente de verdad al cliente (el `cartStore` de Zustand, persistido en `localStorage`, ya es confiable) y se blindó el servidor para no confiar en los precios que manda ese cliente. Es el patrón más común en APIs REST reales: el front dice *qué* quiere comprar, el back decide *cuánto* cuesta.
 
+### Stock: se valida en el carrito, se descuenta en el pedido
+
+El carrito (sesión HTTP) rechaza cantidades fuera de 1–99 (`400`) y que lo acumulado supere el stock (`409`), pero no reserva unidades: es un aviso temprano para el usuario. Al actualizar, el stock solo se controla si la cantidad sube; bajar siempre se permite, y cada ítem trae `stockDisponible` para que el front marque el que supera el stock. La fuente de verdad es `POST /api/pedidos`, que valida y descuenta todo el pedido en una sola transacción (todo o nada).
+
+Para que dos pedidos simultáneos no vendan la misma unidad, cada producto se descuenta con un UPDATE condicional (`stock = stock - ? WHERE id = ? AND stock >= ?`) y se mira cuántas filas cambió: 1 es que alcanzó, 0 que no, y entonces se lanza `StockInsuficienteException` (`409`) y el rollback repone lo que ya se había descontado de otros productos. Se eligió sobre un bloqueo pesimista (`SELECT ... FOR UPDATE` y luego restar en Java) porque la comprobación y el descuento son una sola sentencia atómica: no hay ventana entre leer y escribir, no depende de que todo código que toque el stock se acuerde de pedir el lock, y funciona igual con varias instancias o con otra base. La fila queda bloqueada solo hasta el commit del pedido. Los productos se descuentan en orden de id para que dos pedidos con varios productos no se bloqueen mutuamente. Los ítems repetidos del mismo producto se suman antes de validar, así no se puede esquivar el control partiendo una cantidad en varias líneas.
+
+El catálogo es de solo lectura por la API (no hay rol de administrador), así que el stock solo baja por pedidos y vuelve a los valores de `DataLoader` cada vez que el servicio se reinicia o se redeploya (H2 en memoria).
+
 ### Manejo de errores centralizado
 
-`GlobalExceptionHandler` (`@RestControllerAdvice`) traduce excepciones a una forma de respuesta consistente (`{status, error, timestamp}`, con `fieldErrors` en validaciones) en vez de dejar que cada controller maneje sus propios try/catch. Las excepciones de dominio (`EmailYaRegistradoException`, `CredencialesInvalidasException`) son tipos propios en vez de `RuntimeException` genérica, para poder mapear cada una a su status HTTP correcto (400 vs 401) sin inspeccionar mensajes de texto.
+`GlobalExceptionHandler` (`@RestControllerAdvice`) traduce excepciones a una forma de respuesta consistente (`{status, error, timestamp}`, con `fieldErrors` en validaciones) en vez de dejar que cada controller maneje sus propios try/catch. Las excepciones de dominio (`EmailYaRegistradoException`, `CredencialesInvalidasException`, `CantidadInvalidaException` → 400, `StockInsuficienteException` → 409) son tipos propios en vez de `RuntimeException` genérica, para poder mapear cada una a su status HTTP correcto (400 vs 401) sin inspeccionar mensajes de texto.
 
 ## Frontend
 

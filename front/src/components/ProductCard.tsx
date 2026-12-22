@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Producto } from '../types/Producto';
-import { formatearPrecio } from '../services/api';
+import { formatearPrecio, mensajeDeError } from '../services/api';
 import { useCartStore } from '../store/cartStore';
 import ProductImage from './ProductImage';
 import Rating from './Rating';
@@ -17,6 +17,7 @@ export default function ProductCard({ producto }: ProductCardProps) {
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
   const [favorito, setFavorito] = useState(false);
+  const [errorAgregar, setErrorAgregar] = useState<string | null>(null);
 
   const tieneDescuento = producto.descuento > 0;
   const agotado = producto.stock === 0;
@@ -26,10 +27,13 @@ export default function ProductCard({ producto }: ProductCardProps) {
     e.preventDefault();
     e.stopPropagation();
     setAdding(true);
+    setErrorAgregar(null);
     try {
       await addItem(producto.id, 1);
       setAdded(true);
       setTimeout(() => setAdded(false), 1500);
+    } catch (err) {
+      setErrorAgregar(mensajeDeError(err, 'No se pudo agregar el producto al carrito.'));
     } finally {
       setAdding(false);
     }
@@ -103,6 +107,11 @@ export default function ProductCard({ producto }: ProductCardProps) {
             <Icon name={added ? 'check' : 'plus'} size={18} />
           </button>
         </div>
+        {errorAgregar && (
+          <p role="alert" className="text-caption text-error">
+            {errorAgregar}
+          </p>
+        )}
       </div>
     </article>
   );

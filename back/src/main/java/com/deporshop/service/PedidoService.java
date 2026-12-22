@@ -2,8 +2,10 @@ package com.deporshop.service;
 
 import com.deporshop.dto.ItemPedidoRequest;
 import com.deporshop.exception.AccesoNoAutorizadoException;
+import com.deporshop.exception.CantidadInvalidaException;
 import com.deporshop.exception.CarritoVacioException;
 import com.deporshop.exception.RecursoNoEncontradoException;
+import com.deporshop.exception.StockInsuficienteException;
 import com.deporshop.model.Pedido;
 import com.deporshop.model.PedidoItem;
 import com.deporshop.model.Producto;
@@ -11,9 +13,13 @@ import com.deporshop.model.Usuario;
 import com.deporshop.repository.PedidoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.TreeSet;
 
 @Service
 public class PedidoService {
@@ -33,18 +39,59 @@ public class PedidoService {
      * los items que el cliente indica en el request en lugar de depender del
      * carrito de sesión HTTP, que no persiste de forma confiable entre recargas
      * de página cuando frontend y backend están en orígenes distintos.
+     *
+     * Stock: todo o nada, en una sola transacción. Los items del mismo producto se suman;
+     * cada producto se descuenta con un UPDATE condicional (stock >= cantidad), en orden de id
+     * para que dos pedidos con varios productos no se bloqueen entre sí. Si alguno no alcanza
+     * se lanza StockInsuficienteException y el rollback deshace lo ya descontado.
      */
+    @Transactional
     public Pedido crear(String emailUsuario, List<ItemPedidoRequest> itemsSolicitados) {
         if (itemsSolicitados == null || itemsSolicitados.isEmpty()) {
             throw new CarritoVacioException("El pedido debe tener al menos un producto");
         }
 
+        // Suma por producto, conservando el orden en que llegaron.
+        Map<Long, Integer> cantidades = new LinkedHashMap<>();
+        for (ItemPedidoRequest solicitado : itemsSolicitados) {
+            if (solicitado == null || solicitado.productoId == null || solicitado.cantidad == null) {
+                throw new CantidadInvalidaException("Cada producto del pedido tiene que indicar productoId y cantidad.");
+            }
+            CantidadPermitida.validar(solicitado.cantidad);
+            cantidades.merge(solicitado.productoId, solicitado.cantidad, Integer::sum);
+        }
+
         Usuario usuario = usuarioService.buscarPorEmail(emailUsuario)
             .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
 
-        List<PedidoItem> items = itemsSolicitados.stream()
-            .map(this::resolverItem)
-            .collect(Collectors.toList());
+        Map<Long, Producto> productos = new LinkedHashMap<>();
+        for (Map.Entry<Long, Integer> entrada : cantidades.entrySet()) {
+            Producto producto = productoService.obtenerPorId(entrada.getKey())
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                    "Producto no encontrado: " + entrada.getKey()));
+            if (entrada.getValue() > CantidadPermitida.MAXIMO_POR_PRODUCTO) {
+                throw new CantidadInvalidaException("Podés pedir hasta " + CantidadPermitida.MAXIMO_POR_PRODUCTO
+                    + " unidades de «" + producto.nombre + "».");
+            }
+            productos.put(producto.id, producto);
+        }
+
+        for (Long productoId : new TreeSet<>(cantidades.keySet())) {
+            int cantidad = cantidades.get(productoId);
+            if (!productoService.descontarStockSiAlcanza(productoId, cantidad)) {
+                int disponibles = productoService.consultarStock(productoId);
+                throw new StockInsuficienteException(
+                    CantidadPermitida.mensajeSinStock(productos.get(productoId).nombre, disponibles));
+            }
+        }
+
+        List<PedidoItem> items = new ArrayList<>();
+        for (Map.Entry<Long, Integer> entrada : cantidades.entrySet()) {
+            Producto producto = productos.get(entrada.getKey());
+            double precio = producto.getPrecioConDescuento();
+            int cantidad = entrada.getValue();
+            items.add(new PedidoItem(producto.id, producto.nombre, precio, cantidad, precio * cantidad));
+        }
 
         double total = items.stream().mapToDouble(item -> item.subtotal).sum();
 
@@ -55,16 +102,6 @@ public class PedidoService {
         pedido.estado = "CONFIRMADO";
 
         return pedidoRepository.save(pedido);
-    }
-
-    private PedidoItem resolverItem(ItemPedidoRequest solicitado) {
-        Producto producto = productoService.obtenerPorId(solicitado.productoId)
-            .orElseThrow(() -> new RecursoNoEncontradoException(
-                "Producto no encontrado: " + solicitado.productoId));
-
-        double precio = producto.getPrecioConDescuento();
-        double subtotal = precio * solicitado.cantidad;
-        return new PedidoItem(producto.id, producto.nombre, precio, solicitado.cantidad, subtotal);
     }
 
     public List<Pedido> obtenerPorUsuario(String emailUsuario) {
