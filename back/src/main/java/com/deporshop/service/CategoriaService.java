@@ -2,6 +2,7 @@ package com.deporshop.service;
 
 import com.deporshop.model.Categoria;
 import com.deporshop.repository.CategoriaRepository;
+import com.deporshop.exception.RecursoNoEncontradoException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -33,7 +34,7 @@ public class CategoriaService {
                 }
                 return categoriaRepository.save(categoria);
             })
-            .orElseThrow(() -> new RuntimeException("Categoría no encontrada"));
+            .orElseThrow(() -> new RecursoNoEncontradoException("Categoría no encontrada"));
     }
 
     public void eliminar(Long id) {

@@ -2,6 +2,7 @@ package com.deporshop.service;
 
 import com.deporshop.model.Producto;
 import com.deporshop.repository.ProductoRepository;
+import com.deporshop.exception.RecursoNoEncontradoException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -69,7 +70,7 @@ public class ProductoService {
                 }
                 return productoRepository.save(producto);
             })
-            .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
+            .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado"));
     }
 
     public void eliminar(Long id) {

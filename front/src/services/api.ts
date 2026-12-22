@@ -231,6 +231,27 @@ export function mensajeDeError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+/**
+ * Resumen de un error para la consola, sin cabeceras, cuerpo ni token: método, ruta relativa (sin
+ * query) y status, o el código de axios si no hubo respuesta. Loguear el AxiosError completo
+ * vuelca `config.headers.Authorization` con el JWT en la consola del navegador.
+ */
+export function resumenDeError(err: unknown): string {
+  if (isAxiosError(err)) {
+    const metodo = (err.config?.method ?? '').toUpperCase() || 'REQUEST';
+    const ruta = (err.config?.url ?? '').split(/[?#]/)[0] || '(sin ruta)';
+    const resultado = err.response ? String(err.response.status) : (err.code ?? 'sin respuesta');
+    return `${metodo} ${ruta} → ${resultado}`;
+  }
+  if (err instanceof Error) return `${err.name}: ${err.message}`;
+  return typeof err;
+}
+
+/** `console.error` con el contexto y el resumen de `resumenDeError`, nunca el objeto de error. */
+export function logError(contexto: string, err: unknown): void {
+  console.error(`${contexto}: ${resumenDeError(err)}`);
+}
+
 export function formatearPrecio(precio: number): string {
   return new Intl.NumberFormat('es-AR', {
     style: 'currency',

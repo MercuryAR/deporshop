@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { isAxiosError } from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { mensajeDeError } from '../services/api';
 import type { EstadoLogin } from './ProtectedRoute';
 
 const DESTINO_POR_DEFECTO = '/perfil';
@@ -63,7 +64,8 @@ export default function LoginForm() {
       setSubmitError(
         mode === 'login'
           ? 'Email o contraseña incorrectos.'
-          : 'No se pudo crear la cuenta. Intenta nuevamente.',
+          : // 400/409 traen el motivo (nombre o contraseña demasiado largos, email ya registrado, etc.).
+            mensajeDeError(err, 'No se pudo crear la cuenta. Intenta nuevamente.'),
       );
       return;
     }
@@ -103,6 +105,7 @@ export default function LoginForm() {
               id="nombre"
               type="text"
               required
+              maxLength={255}
               className="form-input"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
@@ -135,6 +138,9 @@ export default function LoginForm() {
             type="password"
             required
             minLength={6}
+            // Solo al crear la cuenta (bcrypt usa hasta 72 bytes): limitarlo en el login dejaría
+            // afuera a quien ya tenga una contraseña más larga.
+            maxLength={mode === 'register' ? 72 : undefined}
             className="form-input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -142,7 +148,7 @@ export default function LoginForm() {
             aria-describedby="password-ayuda"
           />
           <p id="password-ayuda" className="form-help">
-            Mínimo 6 caracteres
+            {mode === 'register' ? 'Entre 6 y 72 caracteres' : 'Mínimo 6 caracteres'}
           </p>
         </div>
 

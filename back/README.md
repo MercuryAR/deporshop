@@ -36,7 +36,7 @@ java -jar target/deporshop-api-1.0.0.jar
 mvn test
 ```
 
-139 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`), de `JwtTokenProvider`, `LimiteIntentosAuth` e `IpCliente`, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest`, `LimiteLoginIntegrationTest`, `TokenCuentaIntegrationTest`, `CarritoControllerIntegrationTest`, `StockPedidosIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
+156 tests: unitarios de servicios (`ProductoService`, `CategoriaService`, `UsuarioService`, `PedidoService`), de `JwtTokenProvider`, `LimiteIntentosAuth` e `IpCliente`, más tests de integración full-stack (`AuthControllerIntegrationTest`, `PedidoControllerIntegrationTest`, `SecurityConfigIntegrationTest`, `LimiteLoginIntegrationTest`, `TokenCuentaIntegrationTest`, `CarritoControllerIntegrationTest`, `StockPedidosIntegrationTest`, `ManejoErroresIntegrationTest`, `ErrorInesperadoIntegrationTest`, `LargoCamposAuthIntegrationTest` — contexto Spring real + MockMvc) que cubren el contrato exacto que consume el frontend.
 
 > Nota de entorno: si corrés en un JDK muy nuevo (25+), Mockito puede fallar al instrumentar clases concretas con el mock maker "inline" por defecto. El repo ya incluye `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` forzando el mock maker "subclass", que evita el problema.
 
@@ -66,7 +66,7 @@ La API usa JWT stateless. El catálogo (`productos`, `categorias`) es público s
 }
 ```
 
-Validaciones: `nombre` no vacío, `email` con formato válido, `password` mínimo 6 caracteres. Email duplicado → `400`.
+Validaciones: `nombre` no vacío y de hasta 255 caracteres, `email` con formato válido y de hasta 255 caracteres, `password` de 6 caracteres a 72 bytes en UTF-8 (el límite de BCrypt: 72 letras sin acentos, menos con acentos o símbolos). Fuera de esos límites o con email duplicado → `400`.
 
 ### `POST /api/auth/login`
 
@@ -74,7 +74,7 @@ Validaciones: `nombre` no vacío, `email` con formato válido, `password` mínim
 { "email": "juan@example.com", "password": "secret123" }
 ```
 
-→ `200 OK` con la misma forma que `register`. Credenciales inválidas → `401`.
+→ `200 OK` con la misma forma que `register`. Credenciales inválidas → `401`, también con una contraseña de más de 72 bytes (que no puede existir; igual se hace la comparación BCrypt completa, así el tiempo de respuesta no cambia, y el intento cuenta para el límite). Email de más de 255 caracteres → `400`.
 
 Tras 5 intentos fallidos en 15 minutos para un mismo email (sin distinguir mayúsculas), ese email queda bloqueado 15 minutos: cualquier login responde `429 Too Many Requests` con `Retry-After: <segundos>` y `{ "status": 429, "error": "Demasiados intentos. Esperá unos minutos y volvé a intentar." }`, aunque la contraseña sea correcta y exista o no la cuenta. Un login correcto antes del bloqueo limpia el contador. Los contadores están en memoria y se pierden al reiniciar; un bloqueo vigente no se pierde aunque se llene el mapa (como máximo 50.000 claves por contador: al llenarse se liberan las vencidas y, si no hay, las claves nuevas reciben `429`). Con un email inexistente la API igual compara contra un hash bcrypt ficticio, así que el tiempo de respuesta no revela si la cuenta existe.
 
@@ -153,9 +153,17 @@ Los errores de validación (`@Valid`) además incluyen `fieldErrors` con el deta
 
 | Código | Cuándo |
 |---|---|
-| `400` | Datos inválidos: cantidad fuera de 1–99, no entera, con texto o como texto en el JSON (`"2"`), parámetro faltante, JSON mal formado |
-| `404` | Producto, pedido o usuario inexistente |
-| `409` | Sin stock suficiente (carrito o pedido) o tope de 99 unidades superado sumando lo que ya hay en el carrito |
+| `400` | Datos inválidos: cantidad fuera de 1–99, no entera, con texto o como texto en el JSON (`"2"`), parámetro faltante, JSON mal formado, email ya registrado |
+| `401` | Credenciales inválidas en el login, o token rechazado (firma, vencimiento o cuenta que ya no existe) en una ruta protegida |
+| `403` | Ruta protegida sin token (también una ruta inexistente sin token), pedido de otro usuario, escritura del catálogo, consola H2 apagada |
+| `404` | Producto, pedido o usuario inexistente; ruta inexistente a la que se llega con permiso (`"El recurso solicitado no existe."`) |
+| `405` | Ruta existente con otro método, por ejemplo `GET /api/carrito/agregar` o `GET /api/pedidos` con token. Trae la cabecera `Allow` con los métodos válidos |
+| `409` | Sin stock suficiente (carrito o pedido) o tope de 99 unidades superado sumando lo que ya hay en el carrito; pedidos simultáneos que no se pudieron confirmar |
+| `415` | Cuerpo con un `Content-Type` que no es JSON. Trae la cabecera `Accept` |
+| `429` | Demasiados intentos de login o registro (con `Retry-After`) |
+| `500` | Error inesperado del servidor: `"Ocurrió un error inesperado. Intentá de nuevo."` |
+
+Los mensajes de error son para el usuario: no repiten valores que mandó el cliente (ids, rutas, tipos de contenido) ni detalles internos (nombres de clases, SQL, trazas). Un error inesperado se registra completo solo en el log del servidor. Las rutas protegidas sin token siguen respondiendo `403` aunque no existan, para no revelar qué rutas hay.
 
 ## Base de datos
 
@@ -166,4 +174,7 @@ H2 en memoria (`spring.jpa.hibernate.ddl-auto=create-drop`). Los datos se recrea
 - CORS: orígenes permitidos configurables vía `CORS_ALLOWED_ORIGINS` (variable de entorno, coma-separada), default `http://localhost:5173,http://localhost:3000`. Ver `app.cors.allowed-origins` en `application.properties` y `SecurityConfig`.
 - `LOGIN_LIMIT_BY_IP` / `CLIENT_IP_HEADER`: límite de intentos por IP, apagado por defecto (ver Autenticación).
 - `JWT_SECRET` también es variable de entorno (con default solo para dev local — no reusar ese default si el repo es público).
+- `spring.jpa.open-in-view=false`: no queda una sesión de base abierta mientras se arma la respuesta. Lo que la respuesta necesita se carga en el servicio (los pedidos traen usuario e ítems con `@EntityGraph`).
+- No hay usuario en memoria de Spring Security (`UserDetailsServiceAutoConfiguration` excluida): la autenticación es solo por JWT y el log de arranque ya no imprime una contraseña generada.
+- Docker: la imagen corre la API con el usuario sin privilegios `deporshop` (uid 10001); el puerto sigue saliendo de `PORT`.
 - Los campos `precio`, `stock`, etc. en `Producto`/`Categoria` tienen validación `@Positive`/`@NotBlank`.

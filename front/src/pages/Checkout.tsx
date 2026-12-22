@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
-import { crearPedido, esCambioDeCuenta, formatearPrecio, mensajeDeError } from '../services/api';
+import { crearPedido, esCambioDeCuenta, formatearPrecio, logError, mensajeDeError } from '../services/api';
 import LineItem from '../components/LineItem';
 
 export default function Checkout() {
@@ -20,7 +20,7 @@ export default function Checkout() {
       await clear();
       navigate('/perfil', { state: { pedidoConfirmado: pedido.id } });
     } catch (err) {
-      console.error('Error al confirmar el pedido:', err);
+      logError('Error al confirmar el pedido', err);
       if (esCambioDeCuenta(err)) {
         // Otra pestaña dejó conectada otra cuenta: el pedido no se creó y el carrito sigue igual.
         setError('Cambió la cuenta con la que estás conectado. Revisá tu pedido y confirmá de nuevo.');

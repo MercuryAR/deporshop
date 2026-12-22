@@ -41,6 +41,7 @@ App en `http://localhost:5173`.
 src/
 ├── pages/          # Una por ruta: Home, Products, ProductDetail, Cart, Checkout, Login, User, Contact
 ├── components/     # Reutilizables: Header, Footer, Layout, ProductCard, ProductList, CartItem, LoginForm, Carousel, ProtectedRoute
+│                   # + ScrollAlNavegar (scroll al cambiar de página), AvisoArranque, AvisoCategorias, ErrorCarga
 │                   # + UI kit del design system: Logo, Icons, Badge, Rating, QuantityStepper, SearchBar,
 │                   #   BenefitCard, CategoryCard, PromoBanner, LineItem, OrderCard
 ├── assets/         # Íconos y gráficos exportados del design system de Figma
@@ -62,15 +63,19 @@ src/
 | `/perfil` | User | Sí |
 | `/contacto` | Contact | No |
 
+Cada navegación a una ruta nueva empieza arriba (o en el elemento del `#hash`, si la URL lo trae); atrás/adelante del navegador y la recarga vuelven a la posición que tenía esa página. Lo hace `components/ScrollAlNavegar.tsx` (montado en `Layout`), porque `<ScrollRestoration>` de React Router solo funciona con un data router y la app usa `<BrowserRouter>`. El salto es instantáneo, sin el scroll suave de `index.css`.
+
 Las rutas protegidas usan `components/ProtectedRoute.tsx`, que redirige a `/login` si `authStore` no tiene sesión activa y, después de iniciar sesión, vuelve a la ruta de origen. Si la API rechaza el token guardado (`401`, por ejemplo tras un redeploy que borra la base), la sesión se cierra, el carrito se conserva y `/login` muestra "Tu sesión venció. Iniciá sesión de nuevo." Detalle en [ARCHITECTURE.md](../ARCHITECTURE.md#sesión-vencida).
 
 ## Estado global (Zustand)
 
-- **`productStore`** — catálogo, categorías, filtros (categoría/búsqueda) y orden (precio, nombre, rating).
+- **`productStore`** — catálogo, categorías, filtros (categoría/búsqueda) y orden (precio, nombre, rating). Si fallan solo las categorías (`errorCategorias`), los productos se siguen mostrando y `AvisoCategorias` ocupa el lugar de las categorías en el header, el menú móvil y los filtros de Productos, con un botón que vuelve a pedir solo `/categorias`. La falla y la recuperación se anuncian una sola vez a lectores de pantalla (`AnuncioCategorias`, en el header) y, si el foco estaba en ese botón, pasa a la primera categoría.
 - **`cartStore`** — ítems del carrito, actualizado a partir de la respuesta de cada mutación (`agregar`/`actualizar`/`eliminar`/`limpiar` contra `/api/carrito`) y persistido en `localStorage`. A propósito **no** se re-sincroniza automáticamente contra el backend en cada carga de página: el carrito vive en la sesión HTTP del servidor, que no persiste de forma confiable entre recargas en una SPA cross-origin, así que el estado local (localStorage) es la fuente de verdad.
 - **`authStore`** — usuario, token JWT y `isAuthenticated`, persistido en `localStorage`. El token se inyecta automáticamente en cada request saliente vía interceptor de axios (`services/api.ts`), y un interceptor de respuesta cierra la sesión ante un `401` (`expirarSesion`).
 
 `services/api.ts` también expone `formatearPrecio` (formato ARS), `crearPedido(items)` y `getMisPedidos()` — el checkout arma el pedido con los items del `cartStore` local (no del carrito de sesión), y el backend recalcula los precios reales. Los errores `400`/`409` de la API (cantidad inválida, sin stock suficiente) se muestran con el mensaje que devuelve el backend, vía `mensajeDeError(err, fallback)`: en la tarjeta y el detalle del producto al agregar, en el carrito al cambiar cantidades y en el checkout al confirmar.
+
+Los errores de la API se loguean con `logError(contexto, err)` (`services/api.ts`), que imprime solo método, ruta y status (por ejemplo `POST /pedidos → 409`). No usar `console.error(err)` con un error de axios: el objeto incluye la cabecera `Authorization` con el token.
 
 ## Estilos
 
