@@ -29,6 +29,16 @@ public class ProductoService {
         return productoRepository.findByNombreContainingIgnoreCase(termino);
     }
 
+    /** Ver {@link ProductoRepository#descontarStockSiAlcanza}: true si descontó, false si no alcanzaba. */
+    public boolean descontarStockSiAlcanza(Long id, int cantidad) {
+        return productoRepository.descontarStockSiAlcanza(id, cantidad) == 1;
+    }
+
+    public int consultarStock(Long id) {
+        Integer stock = productoRepository.consultarStock(id);
+        return stock == null ? 0 : stock;
+    }
+
     public Producto crear(Producto producto) {
         return productoRepository.save(producto);
     }

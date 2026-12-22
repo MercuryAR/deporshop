@@ -70,7 +70,7 @@ Las rutas protegidas usan `components/ProtectedRoute.tsx`, que redirige a `/logi
 - **`cartStore`** — ítems del carrito, actualizado a partir de la respuesta de cada mutación (`agregar`/`actualizar`/`eliminar`/`limpiar` contra `/api/carrito`) y persistido en `localStorage`. A propósito **no** se re-sincroniza automáticamente contra el backend en cada carga de página: el carrito vive en la sesión HTTP del servidor, que no persiste de forma confiable entre recargas en una SPA cross-origin, así que el estado local (localStorage) es la fuente de verdad.
 - **`authStore`** — usuario, token JWT y `isAuthenticated`, persistido en `localStorage`. El token se inyecta automáticamente en cada request saliente vía interceptor de axios (`services/api.ts`).
 
-`services/api.ts` también expone `formatearPrecio` (formato ARS), `crearPedido(items)` y `getMisPedidos()` — el checkout arma el pedido con los items del `cartStore` local (no del carrito de sesión), y el backend recalcula los precios reales.
+`services/api.ts` también expone `formatearPrecio` (formato ARS), `crearPedido(items)` y `getMisPedidos()` — el checkout arma el pedido con los items del `cartStore` local (no del carrito de sesión), y el backend recalcula los precios reales. Los errores `400`/`409` de la API (cantidad inválida, sin stock suficiente) se muestran con el mensaje que devuelve el backend, vía `mensajeDeError(err, fallback)`: en la tarjeta y el detalle del producto al agregar, en el carrito al cambiar cantidades y en el checkout al confirmar.
 
 ## Estilos
 

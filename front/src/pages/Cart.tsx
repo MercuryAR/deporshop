@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import CartItem from '../components/CartItem';
 import LineItem from '../components/LineItem';
@@ -6,8 +7,13 @@ import { useCartStore, ENVIO_GRATIS_DESDE } from '../store/cartStore';
 import { formatearPrecio } from '../services/api';
 
 export default function Cart() {
-  const { items, loading, clear, getSubtotal, getEnvio, getTotalConEnvio } = useCartStore();
+  const { items, loading, error, clear, clearError, getSubtotal, getEnvio, getTotalConEnvio } = useCartStore();
   const navigate = useNavigate();
+
+  // El error del store puede venir de otra pantalla (por ejemplo, al agregar desde el catálogo).
+  useEffect(() => {
+    clearError();
+  }, [clearError]);
 
   const subtotal = getSubtotal();
   const envio = getEnvio();
@@ -46,6 +52,11 @@ export default function Cart() {
 
       <div className="grid lg:grid-cols-[1fr_400px] gap-8">
         <div className="flex flex-col gap-4">
+          {error && (
+            <p role="alert" className="text-body-sm text-error bg-error-suave rounded-sm px-4 py-3">
+              {error}
+            </p>
+          )}
           {items.map((item) => (
             <CartItem key={item.productoId} item={item} />
           ))}
